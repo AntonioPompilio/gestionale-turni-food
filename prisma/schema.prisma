@@ -1,0 +1,163 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+  
+}
+
+// 1. UTENTE (Dipendenti e Responsabili)
+model Utente {
+  idUtente     Int    @id @default(autoincrement())
+  username     String @unique
+  password     String
+  nome         String
+  cognome      String
+  oreContratto Int    // oreContrattoSettimanali
+  ruolo        String // "RESPONSABILE" o "DIPENDENTE"
+
+  // Relazioni
+  qualifiche       DipendenteQualifica[]
+  livelliReparto   LivelloRepartoDipendente[]
+  turni            Turno[]
+  richiesteAssenza RichiestaAssenza[]
+}
+
+// 2. REPARTO (Bar, Ristorante, Bistrot)
+model Reparto {
+  idReparto Int    @id @default(autoincrement())
+  nome      String @unique
+
+  // Relazioni
+  fasce        FasciaReparto[]
+  livelliStaff LivelloRepartoDipendente[]
+  attivita     Attivita[]
+  sottoturni   Sottoturno[]
+}
+
+// 3. FASCIA_REPARTO
+model FasciaReparto {
+  idFascia        Int    @id @default(autoincrement())
+  periodo         String // "LUN_GIO" o "VEN_DOM"
+  oraInizio       String
+  oraFine         String
+  personaleMinimo Int
+
+  idReparto Int
+  reparto   Reparto @relation(fields: [idReparto], references: [idReparto])
+}
+
+// 4. QUALIFICA
+model Qualifica {
+  idQualifica Int    @id @default(autoincrement())
+  nome        String @unique
+
+  // Relazioni
+  dipendenti        DipendenteQualifica[]
+  attivitaRichieste AttivitaQualificaRichiesta[]
+}
+
+// 5. DIPENDENTE_QUALIFICA (N-N esplicita)
+model DipendenteQualifica {
+  idUtente    Int
+  idQualifica Int
+
+  utente    Utente    @relation(fields: [idUtente], references: [idUtente])
+  qualifica Qualifica @relation(fields: [idQualifica], references: [idQualifica])
+
+  @@id([idUtente, idQualifica])
+}
+
+// 6. LIVELLO_REPARTO_DIPENDENTE
+model LivelloRepartoDipendente {
+  idUtente  Int
+  idReparto Int
+  livello   Int // 1-5
+
+  utente  Utente  @relation(fields: [idUtente], references: [idUtente])
+  reparto Reparto @relation(fields: [idReparto], references: [idReparto])
+
+  @@id([idUtente, idReparto])
+}
+
+// 7. ATTIVITÀ
+model Attivita {
+  idAttivita Int    @id @default(autoincrement())
+  nome       String @unique
+  idReparto  Int?   // Opzionale (trasversale se null)
+
+  reparto             Reparto?                     @relation(fields: [idReparto], references: [idReparto])
+  qualificheRichieste AttivitaQualificaRichiesta[]
+  sottoturni          Sottoturno[]
+}
+
+// 8. ATTIVITÀ_QUALIFICA_RICHIESTA
+model AttivitaQualificaRichiesta {
+  idAttivita  Int
+  idQualifica Int
+
+  attivita  Attivita  @relation(fields: [idAttivita], references: [idAttivita])
+  qualifica Qualifica @relation(fields: [idQualifica], references: [idQualifica])
+
+  @@id([idAttivita, idQualifica])
+}
+
+// 9. SCHEDULE_GIORNALIERA
+model ScheduleGiornaliera {
+  idSchedule Int      @id @default(autoincrement())
+  data       DateTime
+  stato      String   // "BOZZA" o "PUBBLICATA"
+
+  turni Turno[]
+}
+
+// 10. TURNO
+model Turno {
+  idTurno   Int      @id @default(autoincrement())
+  oraInizio DateTime
+  oraFine   DateTime
+
+  idSchedule Int
+  schedule   ScheduleGiornaliera @relation(fields: [idSchedule], references: [idSchedule])
+
+  idUtente Int
+  utente   Utente @relation(fields: [idUtente], references: [idUtente])
+
+  sottoturni Sottoturno[]
+}
+
+// 11. SOTTOTURNO
+model Sottoturno {
+  idSottoturno Int      @id @default(autoincrement())
+  tipo         String   // "LAVORO" o "PAUSA"
+  oraInizio    DateTime
+  oraFine      DateTime
+  note         String?
+
+  idTurno Int
+  turno   Turno @relation(fields: [idTurno], references: [idTurno])
+
+  idReparto Int?
+  reparto   Reparto? @relation(fields: [idReparto], references: [idReparto])
+
+  idAttivita Int?
+  attivita   Attivita? @relation(fields: [idAttivita], references: [idAttivita])
+}
+
+// 12. RICHIESTA_ASSENZA
+model RichiestaAssenza {
+  idRichiesta Int      @id @default(autoincrement())
+  dataInizio  DateTime
+  dataFine    DateTime
+  stato       String   // "IN_ATTESA", "APPROVATA", "RIFIUTATA"
+
+  idUtente Int
+  utente   Utente @relation(fields: [idUtente], references: [idUtente])
+}
