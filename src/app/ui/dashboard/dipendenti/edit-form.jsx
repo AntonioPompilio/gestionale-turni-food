@@ -49,7 +49,7 @@ export default function EditForm({ employee, availableQualifications }) {
                             type="text"
                             defaultValue={employee.nome}
                             readOnly
-                            className="block w-full rounded-md border border-gray-200 bg-gray-100 py-[9px] px-3 text-sm text-gray-500 cursor-not-allowed"
+                            className="block w-full rounded-md border border-gray-200 bg-gray-100 py-[9px] px-3 text-sm text-gray-900 cursor-not-allowed"
                         />
                     </div>
                     <div>
@@ -58,7 +58,7 @@ export default function EditForm({ employee, availableQualifications }) {
                             type="text"
                             defaultValue={employee.cognome}
                             readOnly
-                            className="block w-full rounded-md border border-gray-200 bg-gray-100 py-[9px] px-3 text-sm text-gray-500 cursor-not-allowed"
+                            className="block w-full rounded-md border border-gray-200 bg-gray-100 py-[9px] px-3 text-sm text-gray-900 cursor-not-allowed"
                         />
                     </div>
                 </div>
@@ -69,7 +69,7 @@ export default function EditForm({ employee, availableQualifications }) {
                         type="text"
                         defaultValue={employee.username}
                         readOnly
-                        className="block w-full rounded-md border border-gray-200 bg-gray-100 py-[9px] px-3 text-sm text-gray-500 cursor-not-allowed"
+                        className="block w-full rounded-md border border-gray-200 bg-gray-100 py-[9px] px-3 text-sm text-gray-900 cursor-not-allowed"
                     />
                 </div>
 
@@ -77,9 +77,11 @@ export default function EditForm({ employee, availableQualifications }) {
                     <label className="block text-sm font-medium text-gray-700 mb-2">Ore Contratto Settimanali</label>
                     <input
                         type="number"
+                        name="oreContratto"
                         defaultValue={employee.oreContratto}
-                        readOnly
-                        className="block w-full rounded-md border border-gray-200 bg-gray-100 py-[9px] px-3 text-sm text-gray-500 cursor-not-allowed"
+                        min="12"
+                        max="40"
+                        className="block w-full rounded-md border border-gray-200 py-[9px] px-3 text-sm text-gray-900 outline-2"
                     />
                 </div>
 
@@ -98,7 +100,7 @@ export default function EditForm({ employee, availableQualifications }) {
                                     min="1"
                                     max="5"
                                     defaultValue={initialLevels[dept] || 1}
-                                    className="block w-full rounded-md border border-gray-200 py-[9px] text-sm outline-2 text-center"
+                                    className="block w-full rounded-md border border-gray-200 py-[9px] text-sm text-gray-900 outline-2 text-center"
                                 />
                             </div>
                         ))}
@@ -112,7 +114,7 @@ export default function EditForm({ employee, availableQualifications }) {
                         <select
                             onChange={handleSelectQualifica}
                             defaultValue=""
-                            className="block w-full rounded-md border border-gray-200 py-[9px] px-3 text-sm outline-2"
+                            className="block w-full rounded-md border border-gray-200 py-[9px] px-3 text-sm text-gray-900 outline-2"
                         >
                             <option value="" disabled>Seleziona una qualifica</option>
                             {availableQualifications.map((q) => (

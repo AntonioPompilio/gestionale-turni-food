@@ -41,7 +41,7 @@ export default function CreateForm({ availableQualifications }) {
                                 name="nome"
                                 type="text"
                                 required
-                                className="block w-full rounded-md border border-gray-200 py-[9px] px-3 text-sm outline-2 placeholder:text-gray-500"
+                                className="block w-full rounded-md border border-gray-200 py-[9px] px-3 text-sm outline-2 placeholder:text-gray-500 text-gray-900"
                                 placeholder="Nome"
                             />
                         </div>
@@ -58,7 +58,7 @@ export default function CreateForm({ availableQualifications }) {
                                 name="cognome"
                                 type="text"
                                 required
-                                className="block w-full rounded-md border border-gray-200 py-[9px] px-3 text-sm outline-2 placeholder:text-gray-500"
+                                className="block w-full rounded-md border border-gray-200 py-[9px] px-3 text-sm outline-2 placeholder:text-gray-500 text-gray-900"
                                 placeholder="Cognome"
                             />
                         </div>
@@ -77,7 +77,7 @@ export default function CreateForm({ availableQualifications }) {
                                 name="username"
                                 type="text"
                                 required
-                                className="block w-full rounded-md border border-gray-200 py-[9px] px-3 text-sm outline-2 placeholder:text-gray-500"
+                                className="block w-full rounded-md border border-gray-200 py-[9px] px-3 text-sm outline-2 placeholder:text-gray-500 text-gray-900"
                                 placeholder="Username univoco"
                             />
                         </div>
@@ -95,7 +95,7 @@ export default function CreateForm({ availableQualifications }) {
                                 type="password"
                                 required
                                 minLength={6}
-                                className="block w-full rounded-md border border-gray-200 py-[9px] px-3 text-sm outline-2 placeholder:text-gray-500"
+                                className="block w-full rounded-md border border-gray-200 py-[9px] px-3 text-sm outline-2 placeholder:text-gray-500 text-gray-900"
                                 placeholder="Password iniziale"
                             />
                         </div>
@@ -116,7 +116,7 @@ export default function CreateForm({ availableQualifications }) {
                             min={12}
                             max={40}
                             required
-                            className="block w-full rounded-md border border-gray-200 py-[9px] px-3 text-sm outline-2 placeholder:text-gray-500"
+                            className="block w-full rounded-md border border-gray-900 py-[9px] px-3 text-sm outline-2 placeholder:text-gray-900"
                         />
                     </div>
                 </div>
@@ -134,7 +134,7 @@ export default function CreateForm({ availableQualifications }) {
                                     min="1"
                                     max="5"
                                     defaultValue="1"
-                                    className="block w-full rounded-md border border-gray-200 py-[9px] text-sm outline-2 text-center"
+                                    className="block w-full rounded-md border border-gray-200 py-[9px] text-sm outline-2 text-center text-gray-900"
                                 />
                             </div>
                         ))}
@@ -148,7 +148,7 @@ export default function CreateForm({ availableQualifications }) {
                         <select
                             onChange={handleSelectQualifica}
                             defaultValue=""
-                            className="block w-full rounded-md border border-gray-200 py-[9px] px-3 text-sm outline-2"
+                            className="block w-full rounded-md border border-gray-200 py-[9px] px-3 text-sm outline-2 text-gray-900"
                         >
                             <option value="" disabled>Seleziona una qualifica</option>
                             {availableQualifications.map((q) => (
