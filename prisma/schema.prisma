@@ -160,4 +160,5 @@ model RichiestaAssenza {
 
   idUtente Int
   utente   Utente @relation(fields: [idUtente], references: [idUtente])
+  note     String?
 }
