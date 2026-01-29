@@ -12,7 +12,7 @@ export default function EditForm({ employee, availableQualifications }) {
 
     // Initial state for qualifications from employee data
     // qualifiche: [{ qualifica: { nome: '...' } }]
-    const initialQuals = employee.qualifiche.map(dq => dq.qualifica.nome);
+    const initialQuals = employee.qualifiche ? employee.qualifiche.map(dq => dq.qualifica.nome) : [];
     const [qualifiche, setQualifiche] = useState(initialQuals);
 
     // Initial state for levels
@@ -73,10 +73,6 @@ export default function EditForm({ employee, availableQualifications }) {
                     />
                 </div>
 
-                {/* Contract Hours - Keeping it editable or read-only? 
-                     User said: "solo poter aggiornare i suoi livelli di competenza nei reparti e le sue qualifiche"
-                     So I will make this read-only as well. 
-                  */}
                 <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Ore Contratto Settimanali</label>
                     <input
@@ -120,7 +116,7 @@ export default function EditForm({ employee, availableQualifications }) {
                         >
                             <option value="" disabled>Seleziona una qualifica</option>
                             {availableQualifications.map((q) => (
-                                <option key={q.idUtente /* wait idQualifica */} value={q.nome}>{q.nome}</option>
+                                <option key={q.idQualifica} value={q.nome}>{q.nome}</option>
                             ))}
                         </select>
                     </div>

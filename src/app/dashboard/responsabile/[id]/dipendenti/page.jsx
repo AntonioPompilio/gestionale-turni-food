@@ -1,13 +1,21 @@
 import prisma from '@/app/lib/prisma';
 import Link from 'next/link';
 import { DeleteEmployeeButton, UpdateEmployeeButton } from '@/app/ui/dashboard/dipendenti/buttons';
+import EmployeeDetailPopup from '@/app/ui/dashboard/dipendenti/detail-popup';
 
 export default async function Page({ params }) {
     const { id } = await params;
 
     const dipendenti = await prisma.utente.findMany({
         where: { ruolo: 'DIPENDENTE' },
-        select: { idUtente: true, nome: true, cognome: true, username: true }
+        include: {
+            qualifiche: {
+                include: { qualifica: true }
+            },
+            livelliReparto: {
+                include: { reparto: true }
+            }
+        }
     });
 
     return (
@@ -27,7 +35,7 @@ export default async function Page({ params }) {
                                     <div className="flex items-center justify-between border-b pb-4">
                                         <div>
                                             <div className="mb-2 flex items-center">
-                                                <p>{dipendente.nome} {dipendente.cognome}</p>
+                                                <EmployeeDetailPopup employee={dipendente} />
                                             </div>
                                             <p className="text-sm text-gray-500">{dipendente.username}</p>
                                         </div>
@@ -45,11 +53,9 @@ export default async function Page({ params }) {
                             <thead className="rounded-lg text-left text-sm font-normal">
                                 <tr>
                                     <th scope="col" className="px-4 py-5 font-medium sm:pl-6">
-                                        Nome
+                                        Dipendente
                                     </th>
-                                    <th scope="col" className="px-3 py-5 font-medium">
-                                        Cognome
-                                    </th>
+
                                     <th scope="col" className="px-3 py-5 font-medium">
                                         Username
                                     </th>
@@ -66,12 +72,10 @@ export default async function Page({ params }) {
                                     >
                                         <td className="whitespace-nowrap py-3 pl-6 pr-3">
                                             <div className="flex items-center gap-3">
-                                                <p>{dipendente.nome}</p>
+                                                <EmployeeDetailPopup employee={dipendente} />
                                             </div>
                                         </td>
-                                        <td className="whitespace-nowrap px-3 py-3">
-                                            {dipendente.cognome}
-                                        </td>
+
                                         <td className="whitespace-nowrap px-3 py-3">
                                             {dipendente.username}
                                         </td>
