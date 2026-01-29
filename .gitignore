@@ -46,3 +46,6 @@ next-env.d.ts
 # Prisma DB
 prisma/*.db
 prisma/*.db-journal
+
+#file md
+*.md
