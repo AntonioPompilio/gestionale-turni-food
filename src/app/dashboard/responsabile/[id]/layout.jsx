@@ -7,7 +7,7 @@ export default async function Layout({ children }) {
     const userId = session?.userId;
 
     return (
-        <div className="flex h-screen flex-col md:flex-row md:overflow-hidden">
+        <div className="flex h-screen flex-col md:flex-row md:overflow-hidden bg-gray-50">
             <div className="w-full flex-none md:w-64">
                 <SideNav userId={userId} />
             </div>

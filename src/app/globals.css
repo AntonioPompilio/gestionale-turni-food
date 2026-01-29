@@ -24,3 +24,11 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Global input text contrast fix */
+input,
+textarea,
+select {
+  color: #111827;
+  /* text-gray-900 */
+}

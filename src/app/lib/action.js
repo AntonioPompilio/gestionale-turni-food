@@ -123,6 +123,7 @@ export async function updateEmployee(id, prevState, formData) {
     }
 
     const qualificheJson = formData.get('qualifiche_json');
+    const oreContratto = parseInt(formData.get('oreContratto'));
     const livBar = parseInt(formData.get('livello_Bar')) || 1;
     const livRist = parseInt(formData.get('livello_Ristorante')) || 1;
     const livBist = parseInt(formData.get('livello_Bistrot')) || 1;
@@ -132,6 +133,14 @@ export async function updateEmployee(id, prevState, formData) {
         try { qualificheList = JSON.parse(qualificheJson); } catch (e) { qualificheList = []; }
 
         await prisma.$transaction(async (tx) => {
+            // Update User Details (Core)
+            if (oreContratto && !isNaN(oreContratto)) {
+                await tx.utente.update({
+                    where: { idUtente: id },
+                    data: { oreContratto }
+                });
+            }
+
             // Update Levels (upsert or delete/create? Upsert simpler if unique constraints exist. 
             // In schema: @@id([idUtente, idReparto]) exists strictly on join?.
             // model LivelloRepartoDipendente { @@id([idUtente, idReparto]) }
