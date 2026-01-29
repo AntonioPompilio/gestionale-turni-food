@@ -1,5 +1,6 @@
 import prisma from '@/app/lib/prisma';
 import Link from 'next/link';
+import { DeleteEmployeeButton, UpdateEmployeeButton } from '@/app/ui/dashboard/dipendenti/buttons';
 
 export default async function Page({ params }) {
     const { id } = await params;
@@ -12,7 +13,7 @@ export default async function Page({ params }) {
     return (
         <div className="w-full">
             <div className="flex w-full items-center justify-between">
-                <h1 className="text-2xl font-semibold text-gray-900">Dipendenti</h1>
+                <h1 className="text-2xl font-semibold text-gray-900">I miei dipendenti</h1>
             </div>
             <div className="mt-4 flow-root">
                 <div className="inline-block min-w-full align-middle">
@@ -33,12 +34,8 @@ export default async function Page({ params }) {
                                     </div>
                                     <div className="flex w-full items-center justify-between pt-4">
                                         <div className="flex justify-end gap-3">
-                                            <button className="rounded-md border p-2 hover:bg-gray-100 text-sm">
-                                                Modifica
-                                            </button>
-                                            <button className="rounded-md border p-2 hover:bg-gray-100 text-red-600 text-sm">
-                                                Elimina
-                                            </button>
+                                            <UpdateEmployeeButton id={dipendente.idUtente} managerId={id} />
+                                            <DeleteEmployeeButton id={dipendente.idUtente} />
                                         </div>
                                     </div>
                                 </div>
@@ -80,12 +77,8 @@ export default async function Page({ params }) {
                                         </td>
                                         <td className="whitespace-nowrap py-3 pl-6 pr-3">
                                             <div className="flex justify-end gap-3">
-                                                <button className="rounded-md border px-3 py-1 hover:bg-gray-100 text-sm">
-                                                    Modifica
-                                                </button>
-                                                <button className="rounded-md border px-3 py-1 hover:bg-gray-100 text-red-600 text-sm">
-                                                    Elimina
-                                                </button>
+                                                <UpdateEmployeeButton id={dipendente.idUtente} managerId={id} />
+                                                <DeleteEmployeeButton id={dipendente.idUtente} />
                                             </div>
                                         </td>
                                     </tr>
