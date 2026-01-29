@@ -1,18 +1,27 @@
 import prisma from '@/app/lib/prisma';
 import Link from 'next/link';
+import { DeleteEmployeeButton, UpdateEmployeeButton } from '@/app/ui/dashboard/dipendenti/buttons';
+import EmployeeDetailPopup from '@/app/ui/dashboard/dipendenti/detail-popup';
 
 export default async function Page({ params }) {
     const { id } = await params;
 
     const dipendenti = await prisma.utente.findMany({
         where: { ruolo: 'DIPENDENTE' },
-        select: { idUtente: true, nome: true, cognome: true, username: true }
+        include: {
+            qualifiche: {
+                include: { qualifica: true }
+            },
+            livelliReparto: {
+                include: { reparto: true }
+            }
+        }
     });
 
     return (
         <div className="w-full">
             <div className="flex w-full items-center justify-between">
-                <h1 className="text-2xl font-semibold text-gray-900">Dipendenti</h1>
+                <h1 className="text-2xl font-semibold text-gray-900">I miei dipendenti</h1>
             </div>
             <div className="mt-4 flow-root">
                 <div className="inline-block min-w-full align-middle">
@@ -26,19 +35,15 @@ export default async function Page({ params }) {
                                     <div className="flex items-center justify-between border-b pb-4">
                                         <div>
                                             <div className="mb-2 flex items-center">
-                                                <p>{dipendente.nome} {dipendente.cognome}</p>
+                                                <EmployeeDetailPopup employee={dipendente} />
                                             </div>
                                             <p className="text-sm text-gray-500">{dipendente.username}</p>
                                         </div>
                                     </div>
                                     <div className="flex w-full items-center justify-between pt-4">
                                         <div className="flex justify-end gap-3">
-                                            <button className="rounded-md border p-2 hover:bg-gray-100 text-sm">
-                                                Modifica
-                                            </button>
-                                            <button className="rounded-md border p-2 hover:bg-gray-100 text-red-600 text-sm">
-                                                Elimina
-                                            </button>
+                                            <UpdateEmployeeButton id={dipendente.idUtente} managerId={id} />
+                                            <DeleteEmployeeButton id={dipendente.idUtente} />
                                         </div>
                                     </div>
                                 </div>
@@ -48,11 +53,9 @@ export default async function Page({ params }) {
                             <thead className="rounded-lg text-left text-sm font-normal">
                                 <tr>
                                     <th scope="col" className="px-4 py-5 font-medium sm:pl-6">
-                                        Nome
+                                        Dipendente
                                     </th>
-                                    <th scope="col" className="px-3 py-5 font-medium">
-                                        Cognome
-                                    </th>
+
                                     <th scope="col" className="px-3 py-5 font-medium">
                                         Username
                                     </th>
@@ -69,23 +72,17 @@ export default async function Page({ params }) {
                                     >
                                         <td className="whitespace-nowrap py-3 pl-6 pr-3">
                                             <div className="flex items-center gap-3">
-                                                <p>{dipendente.nome}</p>
+                                                <EmployeeDetailPopup employee={dipendente} />
                                             </div>
                                         </td>
-                                        <td className="whitespace-nowrap px-3 py-3">
-                                            {dipendente.cognome}
-                                        </td>
+
                                         <td className="whitespace-nowrap px-3 py-3">
                                             {dipendente.username}
                                         </td>
                                         <td className="whitespace-nowrap py-3 pl-6 pr-3">
                                             <div className="flex justify-end gap-3">
-                                                <button className="rounded-md border px-3 py-1 hover:bg-gray-100 text-sm">
-                                                    Modifica
-                                                </button>
-                                                <button className="rounded-md border px-3 py-1 hover:bg-gray-100 text-red-600 text-sm">
-                                                    Elimina
-                                                </button>
+                                                <UpdateEmployeeButton id={dipendente.idUtente} managerId={id} />
+                                                <DeleteEmployeeButton id={dipendente.idUtente} />
                                             </div>
                                         </td>
                                     </tr>
