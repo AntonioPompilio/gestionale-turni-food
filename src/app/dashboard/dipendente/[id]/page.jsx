@@ -25,12 +25,18 @@ export default async function Page({ params }) {
                     Benvenuto nella tua area dipendente <span className="text-blue-600">{userName}</span>
                 </h1>
 
-                <div className="grid grid-cols-1 gap-4 w-full">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
                     <Link
                         href={`/dashboard/dipendente/${session.userId}/richieste`}
-                        className="w-full text-center py-3 px-4 border border-blue-600 rounded-lg text-blue-600 font-medium hover:bg-blue-50 transition-colors"
+                        className="w-full text-center py-4 px-6 border border-blue-600 rounded-xl text-blue-600 font-bold hover:bg-blue-50 transition-all shadow-sm hover:shadow-md"
                     >
-                        Gestisci Assenze e Permessi
+                        📅 Gestisci Assenze
+                    </Link>
+                    <Link
+                        href={`/dashboard/dipendente/${session.userId}/profilo`}
+                        className="w-full text-center py-4 px-6 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-sm hover:shadow-md"
+                    >
+                        👤 Il mio Profilo
                     </Link>
                 </div>
 
