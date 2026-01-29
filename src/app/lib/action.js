@@ -221,3 +221,45 @@ export async function deleteEmployee(id) {
 
     revalidatePath(`/dashboard/responsabile/${session.userId}/dipendenti`);
 }
+
+// US-D3: Invia Richiesta Assenza
+export async function inviaRichiestaAssenza(prevState, formData) {
+    const session = await verifySession();
+    if (!session || session.role !== 'DIPENDENTE') {
+        return { message: 'Accesso negato: Solo i dipendenti possono inviare richieste.' };
+    }
+
+    const dataInizio = formData.get('dataInizio');
+    const dataFine = formData.get('dataFine');
+    const note = formData.get('note');
+
+    if (!dataInizio || !dataFine) {
+        return { message: 'Date obbligatorie.' };
+    }
+
+    const start = new Date(dataInizio);
+    const end = new Date(dataFine);
+
+    if (start >= end) {
+        return { message: 'La data di fine deve essere successiva alla data di inizio.' };
+    }
+
+    try {
+        await prisma.richiestaAssenza.create({
+            data: {
+                idUtente: parseInt(session.userId),
+                dataInizio: start,
+                dataFine: end,
+                stato: 'IN_ATTESA',
+                // note is optional in schema, handle empty string or null
+                note: note || ''
+            }
+        });
+    } catch (error) {
+        console.error('Errore creazione richiesta:', error);
+        return { message: 'Errore durante l\'invio della richiesta.' };
+    }
+
+    revalidatePath(`/dashboard/dipendente/${session.userId}/richieste`);
+    redirect(`/dashboard/dipendente/${session.userId}/richieste`);
+}

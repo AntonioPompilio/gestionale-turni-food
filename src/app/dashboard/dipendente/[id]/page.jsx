@@ -1,6 +1,7 @@
 import { verifySession } from '@/app/lib/session';
 import { logout } from '@/app/lib/action';
 import { redirect } from 'next/navigation';
+import Link from 'next/link';
 
 export default async function Page({ params }) {
     const session = await verifySession();
@@ -23,6 +24,15 @@ export default async function Page({ params }) {
                 <h1 className="text-3xl md:text-4xl font-bold text-gray-900 leading-tight">
                     Benvenuto nella tua area dipendente <span className="text-blue-600">{userName}</span>
                 </h1>
+
+                <div className="grid grid-cols-1 gap-4 w-full">
+                    <Link
+                        href={`/dashboard/dipendente/${session.userId}/richieste`}
+                        className="w-full text-center py-3 px-4 border border-blue-600 rounded-lg text-blue-600 font-medium hover:bg-blue-50 transition-colors"
+                    >
+                        Gestisci Assenze e Permessi
+                    </Link>
+                </div>
 
                 <form action={logout}>
                     <button className="text-sm font-medium text-gray-500 hover:text-red-600 underline transition-colors">
