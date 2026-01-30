@@ -22,6 +22,7 @@ model Utente {
   cognome      String
   oreContratto Int    // oreContrattoSettimanali
   ruolo        String // "RESPONSABILE" o "DIPENDENTE"
+  stato        String @default("ATTIVO") // "ATTIVO" o "INATTIVO"
 
   // Relazioni
   qualifiche       DipendenteQualifica[]

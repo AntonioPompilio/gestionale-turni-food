@@ -44,7 +44,7 @@ export default async function Page({ params }) {
                                     <div className="flex w-full items-center justify-between pt-4">
                                         <div className="flex justify-end gap-3">
                                             <UpdateEmployeeButton id={dipendente.idUtente} managerId={id} />
-                                            <DeleteEmployeeButton id={dipendente.idUtente} />
+                                            <DeleteEmployeeButton id={dipendente.idUtente} status={dipendente.stato} />
                                         </div>
                                     </div>
                                 </div>
@@ -84,7 +84,7 @@ export default async function Page({ params }) {
                                         <td className="whitespace-nowrap py-3 pl-6 pr-3">
                                             <div className="flex justify-end gap-3">
                                                 <UpdateEmployeeButton id={dipendente.idUtente} managerId={id} />
-                                                <DeleteEmployeeButton id={dipendente.idUtente} />
+                                                <DeleteEmployeeButton id={dipendente.idUtente} status={dipendente.stato} />
                                             </div>
                                         </td>
                                     </tr>

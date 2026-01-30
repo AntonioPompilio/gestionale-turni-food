@@ -173,7 +173,9 @@ async function main() {
           nome,
           cognome,
           oreContratto: 30, // Default avg
+          oreContratto: 30, // Default avg
           ruolo: 'DIPENDENTE',
+          stato: 'ATTIVO',
           qualifiche: {
             create: qualificheIds.map(qid => ({ idQualifica: qid }))
           },

@@ -182,23 +182,34 @@ export async function updateEmployee(id, prevState, formData) {
 }
 
 // US3: eliminazione di un dipendente, per ora è semplificata, ma se il dipendente aveva ancora dei turni assegnati, non potrebbe essere eliminato(DA IMPLEMENTARE)
-export async function deleteEmployee(id) {
+// US3: Eliminazione logica (Soft Delete) / Toggle Status
+export async function toggleEmployeeStatus(id) {
+    console.log('[ACTION] toggleEmployeeStatus called for id:', id);
     const session = await verifySession();
     if (!session || session.role !== 'RESPONSABILE') {
+        console.log('[ACTION] Access denied');
         return { message: 'Accesso negato.' };
     }
 
     try {
+        const user = await prisma.utente.findUnique({ where: { idUtente: id } });
+        if (!user) {
+            console.log('[ACTION] User not found');
+            return { message: 'Utente non trovato.' };
+        }
 
-        await prisma.$transaction(async (tx) => {
-            await tx.dipendenteQualifica.deleteMany({ where: { idUtente: id } });
-            await tx.livelloRepartoDipendente.deleteMany({ where: { idUtente: id } });
-            await tx.utente.delete({ where: { idUtente: id } });
+        const newStatus = user.stato === 'ATTIVO' ? 'INATTIVO' : 'ATTIVO';
+        console.log(`[ACTION] Toggling status from ${user.stato} to ${newStatus}`);
+
+        await prisma.utente.update({
+            where: { idUtente: id },
+            data: { stato: newStatus }
         });
+        console.log('[ACTION] Status updated in DB');
 
     } catch (error) {
-        console.error('Delete Error:', error);
-        return { message: 'Errore: Impossibile eliminare (forse ha turni assegnati?).' };
+        console.error('Toggle Status Error:', error);
+        return { message: 'Errore durante l\'aggiornamento dello stato.' };
     }
 
     revalidatePath(`/dashboard/responsabile/${session.userId}/dipendenti`);
