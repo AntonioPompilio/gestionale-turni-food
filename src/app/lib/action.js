@@ -205,35 +205,42 @@ export async function deleteEmployee(id) {
 }
 
 // US-D3: Invia Richiesta Assenza
+// Questa funzione gestisce l'invio delle richieste dal form
 export async function inviaRichiestaAssenza(prevState, formData) {
+    // 1. Verifica Sicurezza: Controllo che l'utente sia loggato e sia un DIPENDENTE
     const session = await verifySession();
     if (!session || session.role !== 'DIPENDENTE') {
         return { message: 'Accesso negato: Solo i dipendenti possono inviare richieste.' };
     }
 
+    // 2. Recupero Dati: Estraggo i valori inseriti dall'utente nel form
     const dataInizio = formData.get('dataInizio');
     const dataFine = formData.get('dataFine');
     const note = formData.get('note');
 
+    // 3. Validazione Basilare: Controllo che le date siano presenti
     if (!dataInizio || !dataFine) {
         return { message: 'Date obbligatorie.' };
     }
 
+    // Converto le stringhe in oggetti Date per poterle confrontare
     const start = new Date(dataInizio);
     const end = new Date(dataFine);
 
+    // 4. Validazione Logica: La data fine non può essere prima dell'inizio
     if (start >= end) {
         return { message: 'La data di fine deve essere successiva alla data di inizio.' };
     }
 
     try {
+        // 5. Salvataggio nel DB: Creo il record nella tabella RichiestaAssenza
         await prisma.richiestaAssenza.create({
             data: {
-                idUtente: parseInt(session.userId),
+                idUtente: parseInt(session.userId), // Collego la richiesta all'ID dell'utente loggato
                 dataInizio: start,
                 dataFine: end,
-                stato: 'IN_ATTESA',
-                // note is optional in schema, handle empty string or null
+                stato: 'IN_ATTESA', // Imposto lo stato iniziale
+                // note è opzionale nello schema, gestisco il caso in cui sia vuoto
                 note: note || ''
             }
         });
@@ -242,6 +249,8 @@ export async function inviaRichiestaAssenza(prevState, formData) {
         return { message: 'Errore durante l\'invio della richiesta.' };
     }
 
+    // 6. Aggiornamento UI: Dico a Next.js di aggiornare i dati mostrati nella pagina
     revalidatePath(`/dashboard/dipendente/${session.userId}/richieste`);
+    // Reindirizzo l'utente alla stessa pagina per "pulire" il form e mostrare la nuova richiesta
     redirect(`/dashboard/dipendente/${session.userId}/richieste`);
 }

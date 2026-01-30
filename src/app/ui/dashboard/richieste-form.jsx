@@ -4,6 +4,10 @@ import { useActionState } from 'react';
 import { inviaRichiestaAssenza } from '../../lib/action';
 
 export default function RichiesteForm() {
+    // useActionState è un hook di React che collega il form a una Server Action (inviaRichiestaAssenza).
+    // - state: contiene il valore di ritorno della funzione (es. messaggi di errore o successo).
+    // - formAction: la funzione da passare all'attributo 'action' del tag <form>.
+    // - isPending: diventa true mentre la Server Action è in esecuzione (utile per mostrare caricamenti).
     const [state, formAction, isPending] = useActionState(inviaRichiestaAssenza, undefined);
 
     return (

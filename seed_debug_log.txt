@@ -1,0 +1,10 @@
+[2026-01-30T10:20:26.032Z] Inizio del seeding...
+[2026-01-30T10:20:26.036Z] --- Pulizia Database ---
+[2026-01-30T10:20:26.085Z] --- Creazione Reparti ---
+[2026-01-30T10:20:26.107Z] --- Creazione Fasce Reparto ---
+[2026-01-30T10:20:26.352Z] --- Creazione Qualifiche ---
+[2026-01-30T10:20:26.366Z] --- Creazione Attivita ---
+[2026-01-30T10:20:26.440Z] --- Creazione Utenti ---
+[2026-01-30T10:20:26.671Z] Creati 17 utenti totali.
+[2026-01-30T10:20:26.672Z] --- Creazione Schedule Esempio ---
+[2026-01-30T10:20:26.690Z] Seeding completato con successo!
