@@ -1,10 +1,12 @@
 'use client';//è un client component perchè c'è interazione con lo user 
 
 import { useActionState } from 'react';
-import { authenticate } from '../lib/action';
+import { authenticate } from '../lib/action';//importo la server action del login
 
 export default function LoginForm() {
-    const [errorMessage, formAction, isPending] = useActionState(authenticate, undefined);//serve a gestire lo stato del form 
+    //attraverso useActionState su authenticate gestisco lo stato del form ricavo il messaggio di errore chedeve mandare,
+    //la funzione formAction(POST) e isPending indica se la richiesta è in corso
+    const [errorMessage, formAction, isPending] = useActionState(authenticate, undefined);
 
     return (
         <form action={formAction} className="bg-white p-8 rounded-xl shadow-lg w-full max-w-md border border-gray-100">

@@ -3,25 +3,25 @@
 import { deleteEmployee } from '@/app/lib/action';
 import { useActionState, useState } from 'react';
 import Link from 'next/link';
-
+//passo come props l'id del dipendente da eliminare
 export function DeleteEmployeeButton({ id }) {
-    const [showConfirm, setShowConfirm] = useState(false);
-    const [errorMessage, formAction] = useActionState(deleteEmployee.bind(null, id), undefined);
-
+    const [showConfirm, setShowConfirm] = useState(false);//per aprire/chiudere il popup per confermare l'eliminazione
+    const [errorMessage, formAction] = useActionState(deleteEmployee.bind(null, id), undefined);//serve per collegare la server action al form
+    //la funzione handleDelete serve per aprire il popup
     const handleDelete = (e) => {
         e.preventDefault();
         setShowConfirm(true);
     };
 
-    const confirmDelete = () => {
-        // We submit the form programmatically or just call the action if using useActionState
-        // Since useActionState wraps a form action, we need a way to trigger it.
-        // However, binding id to deleteEmployee works.
-        // The issue is triggering the "form action" from inside the modal.
-        // We can use a hidden form and requestSubmit, or just use a form inside the modal.
+    // const confirmDelete = () => {
+    //     // We submit the form programmatically or just call the action if using useActionState
+    //     // Since useActionState wraps a form action, we need a way to trigger it.
+    //     // However, binding id to deleteEmployee works.
+    //     // The issue is triggering the "form action" from inside the modal.
+    //     // We can use a hidden form and requestSubmit, or just use a form inside the modal.
 
-        // Simplest approach: The modal contains the actual form button.
-    };
+    //     // Simplest approach: The modal contains the actual form button.
+    // };
 
     return (
         <>
@@ -33,7 +33,7 @@ export function DeleteEmployeeButton({ id }) {
                 <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full flex items-center justify-center z-50">
                     <div className="bg-white p-5 rounded-lg shadow-xl max-w-sm mx-auto">
                         <h3 className="text-lg font-bold text-gray-900 mb-4">Conferma Eliminazione</h3>
-                        <p className="text-gray-600 mb-6">Sei sicuro di voler eliminare questo dipendente? L'azione è irreversibile.</p>
+                        <p className="text-gray-600 mb-6">Sei sicuro di voler eliminare questo dipendente? </p>
                         <div className="flex justify-end gap-4">
                             <button
                                 onClick={() => setShowConfirm(false)}

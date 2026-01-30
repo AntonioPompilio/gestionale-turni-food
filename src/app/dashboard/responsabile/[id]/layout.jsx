@@ -1,6 +1,6 @@
 import SideNav from '@/app/ui/dashboard/sidenav';
 import { verifySession } from '@/app/lib/session';
-
+//definisce la struttura del layout per le pagine del responsabile
 export default async function Layout({ children }) {
     const session = await verifySession();
     const userName = session?.nome || 'Responsabile';

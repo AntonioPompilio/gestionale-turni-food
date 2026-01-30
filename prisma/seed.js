@@ -1,13 +1,13 @@
-// prisma/seed.js
+// script per seedare il database
 const { PrismaClient } = require('@prisma/client')
-const bcrypt = require('bcrypt')
+const bcrypt = require('bcrypt')//per inserire le pw hashate
 
 const prisma = new PrismaClient()
 
 async function main() {
   console.log('Inizio del seeding...')
 
-  // 1. CLEANUP
+  // 1. CLEANUP,svuoto tutte le tabelle del db
   console.log('--- Pulizia Database ---')
   await prisma.sottoturno.deleteMany()
   await prisma.turno.deleteMany()
@@ -79,18 +79,17 @@ async function main() {
   // 5. ATTIVITA & Link Reparti/Qualifiche
   console.log('--- Creazione Attivita ---')
 
-  // Bar Activities
+  // attivita' bar
   await prisma.attivita.create({ data: { nome: 'Addetto macchina', idReparto: bar.idReparto } })
   await prisma.attivita.create({ data: { nome: 'Servizio al banco', idReparto: bar.idReparto } })
   const actCassiere = await prisma.attivita.create({ data: { nome: 'Cassiere', idReparto: bar.idReparto } })
-  // Link Cassiere Activity to Cassiere Qualifica
+  // aggiungo la relazione tra l'attività cassiere e la qualifica cassiere
   await prisma.attivitaQualificaRichiesta.create({
     data: { idAttivita: actCassiere.idAttivita, idQualifica: qCassiere.idQualifica }
   })
 
-  // Ristorante Activities
-  // "Servizio in linea" is shared between Ristorante and Bistrot, so we create it as transversal (idReparto: null)
-  // or we could specificy distinct names. Here we use transversal to avoid unique name collision.
+  // attivita' ristorante
+  // servizio in linea e' transversale(sia risto che bistrot), quindi non ha reparto
   const actServizioLinea = await prisma.attivita.create({
     data: { nome: 'Servizio in linea', idReparto: null }
   })
@@ -102,14 +101,11 @@ async function main() {
     data: { idAttivita: actChef.idAttivita, idQualifica: qChef.idQualifica }
   })
 
-  // Bistrot Activities
-  // 'Servizio in linea' already created.
-  // Side activities (Scongelo, Cambio olio) are notes, not Attivita entities.
-
-
+  // attivita' bistrot
+  // le attività come scongelo dolci o cambio olio non verranno create come attività ma come note all'interno del sottoturno
   // 6. UTENTI
   console.log('--- Creazione Utenti ---')
-  const passwordHash = await bcrypt.hash('password123', 10)
+  const passwordHash = await bcrypt.hash('password123', 10)//password hashata
 
   // 6a. RESPONSABILE
   await prisma.utente.create({
@@ -125,8 +121,7 @@ async function main() {
 
   // 6b. DIPENDENTI - Helper function
   const createDipendente = async (nome, cognome, qualificheIds = [], livelliIds = []) => {
-    const username = `${nome.toLowerCase()}.${cognome.toLowerCase()}`
-    // Basic uniqueness check loop could be added, but manual list ensures unique.
+    const username = `${nome.toLowerCase()}.${cognome.toLowerCase()}`//username in minuscolo nome.cognome
 
     return prisma.utente.create({
       data: {
@@ -146,7 +141,7 @@ async function main() {
     })
   }
 
-  // Generate some realistic staff
+
   const staffList = [
     // BAR STAFF (Cassieri)
     { n: 'Luigi', c: 'Manfredi', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 5 }, { id: bistrot.idReparto, lvl: 3 }] },

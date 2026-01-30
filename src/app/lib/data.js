@@ -1,5 +1,7 @@
+//importo il client di prisma
 import prisma from './prisma';
 
+//funzione per ottenere il profilo di un dipendente
 export async function getEmployeeProfile(id) {
     try {
         const user = await prisma.utente.findUnique({

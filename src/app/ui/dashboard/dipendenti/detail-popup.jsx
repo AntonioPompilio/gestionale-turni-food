@@ -1,9 +1,9 @@
-'use client';
+'use client';//è una client component perchè viene usato useState, che gestisce lo stato del popup
 
 import { useState } from 'react';
 
 export default function EmployeeDetailPopup({ employee }) {
-    const [isOpen, setIsOpen] = useState(false);
+    const [isOpen, setIsOpen] = useState(false);//setta a false quando il popup non è aperto
 
     return (
         <>

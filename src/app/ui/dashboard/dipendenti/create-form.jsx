@@ -3,23 +3,23 @@
 import { useActionState, useState } from 'react';
 import { createEmployee } from '@/app/lib/action';
 import Link from 'next/link';
-
+//nel form gli passo come props le qualifiche disponibili, per scegliere fra quelle
 export default function CreateForm({ availableQualifications }) {
     const [errorMessage, formAction, isPending] = useActionState(createEmployee, undefined);
 
-    // State for qualifications
+    // per ricavare le qualifiche
     const [qualifiche, setQualifiche] = useState([]);
 
-    // Handle select change
+    // per gestire le qualifiche, quando selezionate e confermo vengono settate
     const handleSelectQualifica = (e) => {
         const value = e.target.value;
         if (value && !qualifiche.includes(value)) {
             setQualifiche([...qualifiche, value]);
         }
-        // Return to default
+        // se non ne seleziono alcuna non vengono settate
         e.target.value = "";
     };
-
+    //per rimuovere le qualifiche mentre creo il dipendente(magari ne ho inserita una per sbaglio)
     const removeQualifica = (qToRemove) => {
         setQualifiche(qualifiche.filter(q => q !== qToRemove));
     };

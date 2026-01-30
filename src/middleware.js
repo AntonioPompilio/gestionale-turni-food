@@ -1,23 +1,23 @@
-import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';//per permettere il reindirizzamento
 import { decrypt } from './app/lib/session';
 
 export async function middleware(request) {
-    const path = request.nextUrl.pathname;
+    const path = request.nextUrl.pathname;//ricava il path della pagina
 
-    // Define protected routes
+    // definisce quali sono le root protette e quali sono le root publiche
     const isProtectedRoute = path.startsWith('/dashboard');
     const isPublicRoute = path === '/';
 
-    // Get session from cookie
+    // ricava i dati del cookie, cioè i dati della sessione
     const cookie = request.cookies.get('session')?.value;
     const session = await decrypt(cookie);
 
-    // 1. Redirect to / if accessing protected route without session
+    // se si sta accedendo a una root protetta e non c'è sessione, si reindirizza alla pagina di login
     if (isProtectedRoute && !session?.userId) {
         return NextResponse.redirect(new URL('/', request.nextUrl));
     }
 
-    // 2. Redirect to dashboard if accessing public route (login) with valid session
+    // se si sta accedendo a una root pubblica e c'è sessione, si reindirizza alla pagina di dashboard
     if (isPublicRoute && session?.userId) {
         if (session.role === 'RESPONSABILE') {
             return NextResponse.redirect(new URL(`/dashboard/responsabile/${session.userId}`, request.nextUrl));
@@ -26,21 +26,22 @@ export async function middleware(request) {
         }
     }
 
-    // 3. Role-based access control
+    // se si sta accedendo a una root protetta e non c'è sessione, si reindirizza alla pagina di login
     if (path.startsWith('/dashboard/responsabile') && session?.role !== 'RESPONSABILE') {
         return NextResponse.redirect(new URL(`/dashboard/dipendente/${session?.userId}`, request.nextUrl));
     }
 
+    // se si sta accedendo a una root protetta e non c'è sessione, si reindirizza alla pagina di login
     if (path.startsWith('/dashboard/dipendente') && session?.role !== 'DIPENDENTE') {
         if (session?.role === 'RESPONSABILE') {
             return NextResponse.redirect(new URL(`/dashboard/responsabile/${session?.userId}`, request.nextUrl));
         }
     }
 
-    return NextResponse.next();
+    return NextResponse.next();//per permettere il passaggio alla pagina richiesta
 }
 
-// Configure middleware to match specific paths
+// per permettere il middleware a tutte le pagine
 export const config = {
     matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
 };

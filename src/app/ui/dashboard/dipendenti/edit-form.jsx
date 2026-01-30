@@ -6,16 +6,16 @@ import Link from 'next/link';
 
 export default function EditForm({ employee, availableQualifications }) {
     const initialState = { message: null, errors: {} };
-    // Bind the ID to the update action
+    // per passare l'ID al update action
     const updateEmployeeWithId = updateEmployee.bind(null, employee.idUtente);
     const [state, formAction] = useActionState(updateEmployeeWithId, initialState);
 
-    // Initial state for qualifications from employee data
+    // per passare le qualifiche al update action
     // qualifiche: [{ qualifica: { nome: '...' } }]
     const initialQuals = employee.qualifiche ? employee.qualifiche.map(dq => dq.qualifica.nome) : [];
     const [qualifiche, setQualifiche] = useState(initialQuals);
 
-    // Initial state for levels
+    // per passare i livelli al update action
     // livelliReparto: [{ reparto: { nome: '...' }, livello: num }]
     const initialLevels = {};
     if (employee.livelliReparto) {
@@ -42,7 +42,7 @@ export default function EditForm({ employee, availableQualifications }) {
 
             <form action={formAction} className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {/* READ ONLY FIELDS */}
+                    {/* campi read only come nome cognome e username */}
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">Nome</label>
                         <input
@@ -73,6 +73,7 @@ export default function EditForm({ employee, availableQualifications }) {
                     />
                 </div>
 
+                {/* campi editabili come ore contratto settimanali e le qualifiche e i livelli */}
                 <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Ore Contratto Settimanali</label>
                     <input
@@ -85,9 +86,7 @@ export default function EditForm({ employee, availableQualifications }) {
                     />
                 </div>
 
-                {/* EDITABLE FIELDS */}
-
-                {/* Reparto Skills Levels */}
+                {/* Livelli Competenza Reparti (1-5) */}
                 <div className="border-t border-gray-200 pt-4">
                     <h3 className="text-lg font-medium text-gray-900 mb-4">Livelli Competenza Reparti (1-5)</h3>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -138,7 +137,7 @@ export default function EditForm({ employee, availableQualifications }) {
 
                 <div className="pt-6 flex items-center justify-end gap-4">
                     <Link
-                        href="../../" // Go up to list
+                        href="../../" // torna alla lista dei dipendenti
                         className="flex h-10 items-center rounded-lg bg-gray-100 px-4 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-200"
                     >
                         Annulla

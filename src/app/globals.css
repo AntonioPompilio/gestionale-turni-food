@@ -1,10 +1,12 @@
 @import "tailwindcss";
 
+/*per dare lo stile allo sfondo e alla testa*/
 :root {
   --background: #ffffff;
   --foreground: #171717;
 }
 
+/*per dare lo stile al tema*/
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -19,13 +21,14 @@
   }
 }
 
+/*per dare lo stile al body*/
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
 
-/* Global input text contrast fix */
+/*per dare lo stile all'input*/
 input,
 textarea,
 select {

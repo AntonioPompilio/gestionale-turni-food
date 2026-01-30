@@ -5,7 +5,7 @@ import EmployeeDetailPopup from '@/app/ui/dashboard/dipendenti/detail-popup';
 
 export default async function Page({ params }) {
     const { id } = await params;
-
+    //questa è come se fosse la SELECT * FROM utente WHERE ruolo = 'DIPENDENTE' joinata con le qualifiche e i livelli di reparto;
     const dipendenti = await prisma.utente.findMany({
         where: { ruolo: 'DIPENDENTE' },
         include: {
@@ -26,6 +26,7 @@ export default async function Page({ params }) {
             <div className="mt-4 flow-root">
                 <div className="inline-block min-w-full align-middle">
                     <div className="rounded-lg bg-gray-50 p-2 md:pt-0">
+                        {/**per visualizzare i dipendenti in mobile */}
                         <div className="md:hidden">
                             {dipendenti?.map((dipendente) => (
                                 <div
@@ -49,6 +50,7 @@ export default async function Page({ params }) {
                                 </div>
                             ))}
                         </div>
+                        {/*per visualizzare i dipendenti in desktop */}
                         <table className="hidden min-w-full text-gray-900 md:table">
                             <thead className="rounded-lg text-left text-sm font-normal">
                                 <tr>

@@ -11,7 +11,7 @@ export default async function Page({ params }) {
     }
 
     const userName = session?.nome || 'Responsabile';
-
+    //il logout funziona sempre come se fosse una POST
     return (
         <main className="min-h-screen flex flex-col items-center justify-center bg-gray-50">
             <div className="bg-white p-10 rounded-2xl shadow-xl text-center space-y-6 max-w-2xl w-full border border-gray-100">
