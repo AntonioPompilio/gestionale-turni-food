@@ -4,14 +4,20 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { UserCircleIcon, BriefcaseIcon, StarIcon, ArrowLeftIcon } from '@heroicons/react/24/outline';
 
+// Pagina Profilo Dipendente
 export default async function ProfilePage({ params }) {
+    // Verifica che l'utente sia loggato
     const session = await verifySession();
     const { id } = await params;
 
+    // CONTROLLO DI SICUREZZA CRITICO:
+    // Se l'ID nella sessione è diverso dall'ID nella URL (es. utente A prova a vedere profilo B),
+    // lo reindirizziamo forzatamente al SUO profilo corretto.
     if (Number(session.userId) !== Number(id)) {
         redirect(`/dashboard/dipendente/${session.userId}/profilo`);
     }
 
+    // Recupero dati completi dal backend (motore della pagina)
     const user = await getEmployeeProfile(id);
 
     if (!user) {
@@ -30,16 +36,20 @@ export default async function ProfilePage({ params }) {
                 </Link>
 
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                    {/* INTESTAZIONE BLU: Banner visivo "ufficiale" con Nome e Ruolo */}
                     <div className="bg-blue-600 p-6 md:p-10 text-white">
                         <div className="flex items-center space-x-6">
+                            {/* Icona con opacità per effetto grafico */}
                             <UserCircleIcon className="w-20 h-20 md:w-24 md:h-24 opacity-80" />
                             <div>
                                 <h1 className="text-3xl md:text-4xl font-bold">{user.nome} {user.cognome}</h1>
+                                {/* Username in azzurro chiaro per gerarchia visiva */}
                                 <p className="text-blue-100 text-lg">@{user.username}</p>
                             </div>
                         </div>
                     </div>
 
+                    {/* GRID LAYOUT: Una colonna su mobile, due su desktop (md:grid-cols-2) */}
                     <div className="p-6 md:p-10 grid grid-cols-1 md:grid-cols-2 gap-10">
                         {/* Dettagli Generali */}
                         <div className="space-y-6">
@@ -68,6 +78,7 @@ export default async function ProfilePage({ params }) {
                                 </h2>
                                 {user.qualifiche.length > 0 ? (
                                     <div className="flex flex-wrap gap-2">
+                                        {/* ITERAZIONE QUALIFICHE: Crea un badge per ogni competenza */}
                                         {user.qualifiche.map((q) => (
                                             <span key={q.idQualifica} className="px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-sm font-medium border border-blue-100">
                                                 {q.qualifica.nome}
@@ -90,6 +101,8 @@ export default async function ProfilePage({ params }) {
                                             <div key={liv.idReparto} className="flex items-center justify-between p-3 bg-white border border-gray-200 rounded-lg">
                                                 <span className="font-medium text-gray-700">{liv.reparto.nome}</span>
                                                 <div className="flex items-center">
+                                                    {/* BARRA DI PROGRESSO: Calcolo dinamico larghezza */}
+                                                    {/* Es: 3/5 -> (3/5)*100 = 60% */}
                                                     <div className="w-24 h-2 bg-gray-200 rounded-full mr-3 overflow-hidden">
                                                         <div className="h-full bg-green-500" style={{ width: `${(liv.livello / 5) * 100}%` }}></div>
                                                     </div>

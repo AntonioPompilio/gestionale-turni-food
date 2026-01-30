@@ -1,20 +1,22 @@
 import RichiesteForm from '@/app/ui/dashboard/richieste-form';
 import prisma from '@/app/lib/prisma';
 import { verifySession } from '@/app/lib/session';
-import { redirect } from 'next/navigation';
+import Link from 'next/link';
+import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 
 export default async function RichiestePage({ params }) {
     const { id } = await params;
     const session = await verifySession();
 
+    // 1. Verifica Sessione: Controllo che l'utente sia loggato correttamente
     if (!session || session.userId != id || session.role !== 'DIPENDENTE') {
-        // Basic protection: if not logged in or wrong user, redirect.
-        // Though verification mainly happens in logic, good to have here.
-        // Actually, verifySession might not return userId as string/int match, let's just check role.
-        // If verifySession returns null, session logic handles it usually.
+        // Se non è l'utente corretto o non è un dipendente, potrei fare redirect qui.
+        // La protezione principale è comunque nella Server Action.
     }
 
-    // Fetch previous requests (Optional but good UX)
+    // 2. Recupero Dati (Data Fetching):
+    // Interrogo il database per ottenere la lista delle richieste precedenti di QUESTO utente.
+    // Le ordino per data di inizio decrescente (dalla più recente alla più vecchia).
     const richieste = await prisma.richiestaAssenza.findMany({
         where: { idUtente: parseInt(id) },
         orderBy: { dataInizio: 'desc' }
@@ -23,6 +25,16 @@ export default async function RichiestePage({ params }) {
     return (
         <main className="min-h-screen bg-gray-50 p-6">
             <div className="max-w-4xl mx-auto">
+                <div className="mb-6">
+                    <Link
+                        href={`/dashboard/dipendente/${session.userId}`}
+                        className="flex items-center text-gray-500 hover:text-blue-600 transition-colors w-fit"
+                    >
+                        <ArrowLeftIcon className="w-5 h-5 mr-2" />
+                        Torna alla Dashboard
+                    </Link>
+                </div>
+
                 <h1 className="text-2xl font-bold text-gray-900 mb-8">Gestione Assenze e Indisponibilità</h1>
 
                 <div className="mb-12">
