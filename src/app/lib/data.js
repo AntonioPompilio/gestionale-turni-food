@@ -33,3 +33,39 @@ export async function getEmployeeProfile(id) {
         throw new Error('Failed to fetch employee profile.');
     }
 }
+
+// query per ottenere tutti i dipendenti e i loro turni per una settimana specifica
+export async function fetchWeeklyShifts(startOfWeek, endOfWeek) {
+    try {
+        const employees = await prisma.utente.findMany({
+            where: {
+                ruolo: 'DIPENDENTE',
+                // Opzionale: filtrare solo utenti attivi se richiesto
+                // stato: 'ATTIVO' 
+            },
+            orderBy: {
+                cognome: 'asc', // Ordine alfabetico per cognome
+            },
+            include: {
+                turni: {
+                    where: {
+                        oraInizio: {
+                            gte: startOfWeek,
+                            lte: endOfWeek,
+                        },
+                    },
+                    orderBy: {
+                        oraInizio: 'asc',
+                    },
+                    include: {
+                        sottoturni: true, // Potrebbe servire per dettagli extra
+                    }
+                },
+            },
+        });
+        return employees;
+    } catch (error) {
+        console.error('Database Error:', error);
+        throw new Error('Failed to fetch weekly shifts.');
+    }
+}

@@ -221,40 +221,89 @@ async function main() {
     log(`Creati ${staffList.length + 1} utenti totali.`)
 
 
-    // 7. Schedulazione Base (Opzionale: 1 giorno di esempio)
-    log('--- Creazione Schedule Esempio ---')
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
+    // 7. Schedulazione Settimana Corrente
+    log('--- Creazione Turni Settimana Corrente ---')
 
-    const schedule = await prisma.scheduleGiornaliera.create({
-      data: {
-        data: today,
-        stato: 'BOZZA'
-      }
-    })
+    // Helper per trovare il lunedì della settimana corrente
+    const getMonday = (d) => {
+      const date = new Date(d);
+      const day = date.getDay();
+      const diff = date.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is sunday
+      return new Date(date.setDate(diff));
+    }
 
-    // Esempio Turno: Luigi (Cassiere) al Bar dalle 09:00 alle 15:00
-    // Recupero utente Luigi
-    const luigi = await prisma.utente.findUnique({ where: { username: 'luigi.manfredi' } })
-    if (luigi) {
-      const start = new Date(today); start.setHours(9, 0, 0)
-      const end = new Date(today); end.setHours(15, 0, 0)
+    const today = new Date();
+    const currentMonday = getMonday(today);
 
-      await prisma.turno.create({
+    // Recupera dipendenti dal DB per avere gli ID corretti
+    // Ho bisogno di mapparli per username o ruolo per assegnare turni sensati, 
+    // ma per ora assegno turni casuali o a rotazione per la demo.
+    const dbDipendenti = await prisma.utente.findMany({
+      where: { ruolo: 'DIPENDENTE' }
+    });
+
+    // Loop per i 7 giorni della settimana
+    for (let i = 0; i < 7; i++) {
+      const currentDate = new Date(currentMonday);
+      currentDate.setDate(currentMonday.getDate() + i);
+      currentDate.setHours(0, 0, 0, 0);
+
+      log(`Generating schedule for ${currentDate.toDateString()}...`);
+
+      // Crea schedula giornaliera
+      const schedule = await prisma.scheduleGiornaliera.create({
         data: {
-          idSchedule: schedule.idSchedule,
-          idUtente: luigi.idUtente,
-          oraInizio: start,
-          oraFine: end,
-          sottoturni: {
-            create: [
-              { tipo: 'LAVORO', oraInizio: start, oraFine: end, idReparto: bar.idReparto, idAttivita: actCassiere.idAttivita }
-            ]
-          }
+          data: currentDate,
+          stato: 'PUBBLICATA'
         }
-      })
-    } else {
-      console.warn("User luigi.manfredi not found for shift creation")
+      });
+
+      // Assegna turni a un sottoinsieme di dipendenti (es. 70% dello staff lavora ogni giorno)
+      for (const dipendente of dbDipendenti) {
+        // Simuliamo giorni di riposo casuali (es. se id + giorno è pari/dispari, logica semplice)
+        // Se (id + i) % 3 === 0 -> riposo
+        if ((dipendente.idUtente + i) % 7 === 0) continue;
+
+        // Definisci orari (Mattina o Pomeriggio)
+        const isMorning = (dipendente.idUtente + i) % 2 === 0;
+
+        const start = new Date(currentDate);
+        const end = new Date(currentDate);
+
+        if (isMorning) {
+          // 09:00 - 15:00
+          start.setHours(9, 0, 0);
+          end.setHours(15, 0, 0);
+        } else {
+          // 15:00 - 21:00
+          start.setHours(15, 0, 0);
+          end.setHours(21, 0, 0);
+        }
+
+        // Sottoturno (semplificato: tutto lavoro generico o legato al primo reparto dell'utente)
+        // Recuperiamo info reparto utente se servisse, ma per ora usiamo un default o null
+        // Per il seed usiamo un'attività casuale o 'Servizio'
+
+        await prisma.turno.create({
+          data: {
+            idSchedule: schedule.idSchedule,
+            idUtente: dipendente.idUtente,
+            oraInizio: start,
+            oraFine: end,
+            sottoturni: {
+              create: [
+                {
+                  tipo: 'LAVORO',
+                  oraInizio: start,
+                  oraFine: end,
+                  // Assegna un reparto a caso tra i 3 creati
+                  idReparto: allReparti[dipendente.idUtente % 3].idReparto
+                }
+              ]
+            }
+          }
+        });
+      }
     }
 
     log('Seeding completato con successo!')
