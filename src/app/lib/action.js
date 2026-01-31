@@ -259,3 +259,113 @@ export async function inviaRichiestaAssenza(prevState, formData) {
     // Reindirizzo l'utente alla stessa pagina per "pulire" il form e mostrare la nuova richiesta
     redirect(`/dashboard/dipendente/${session.userId}/richieste`);
 }
+
+// US4: Creazione Reparto
+export async function createDepartment(prevState, formData) {
+    const session = await verifySession();
+    if (!session || session.role !== 'RESPONSABILE') {
+        return { message: 'Accesso negato.' };
+    }
+
+    const nome = formData.get('nome');
+    const oraApertura = formData.get('oraApertura');
+    const oraChiusura = formData.get('oraChiusura');
+    const fasceLungioJson = formData.get('fasce_lungio');
+    const fasceVendomJson = formData.get('fasce_vendom');
+
+    try {
+        const existingDept = await prisma.reparto.findUnique({ where: { nome } });
+        if (existingDept) return { message: `Il reparto "${nome}" esiste già.` };
+
+        let fasceLungioList = [];
+        let fasceVendomList = [];
+        try {
+            fasceLungioList = JSON.parse(fasceLungioJson);
+            fasceVendomList = JSON.parse(fasceVendomJson);
+        } catch (e) {
+            return { message: 'Errore nel formato delle fasce orarie.' };
+        }
+
+        await prisma.$transaction(async (tx) => {
+            const newDept = await tx.reparto.create({
+                data: {
+                    nome,
+                    oraApertura,
+                    oraChiusura
+                }
+            });
+
+            // Create LUN_GIO slots
+            for (const slot of fasceLungioList) {
+                await tx.fasciaReparto.create({
+                    data: {
+                        periodo: 'LUN_GIO',
+                        oraInizio: slot.start,
+                        oraFine: slot.end,
+                        personaleMinimo: parseInt(slot.minStaff),
+                        idReparto: newDept.idReparto
+                    }
+                });
+            }
+
+            // Create VEN_DOM slots
+            for (const slot of fasceVendomList) {
+                await tx.fasciaReparto.create({
+                    data: {
+                        periodo: 'VEN_DOM',
+                        oraInizio: slot.start,
+                        oraFine: slot.end,
+                        personaleMinimo: parseInt(slot.minStaff),
+                        idReparto: newDept.idReparto
+                    }
+                });
+            }
+        });
+
+    } catch (error) {
+        console.error('Create Department Error:', error);
+        return { message: 'Errore durante la creazione del reparto.' };
+    }
+
+    revalidatePath(`/dashboard/responsabile/${session.userId}/reparti`);
+    redirect(`/dashboard/responsabile/${session.userId}/reparti`);
+}
+
+// US5: Modifica Reparto (Personale Minimo Fasce)
+export async function updateDepartment(idReparto, responsabileId, prevState, formData) {
+    const session = await verifySession();
+    if (!session || session.role !== 'RESPONSABILE') {
+        return { message: 'Accesso negato.' };
+    }
+
+    const fasceJson = formData.get('fasce_json');
+    let fasceList = [];
+    try {
+        fasceList = JSON.parse(fasceJson);
+    } catch (e) {
+        return { message: 'Errore nel formato dati.' };
+    }
+
+    try {
+        await prisma.$transaction(async (tx) => {
+            for (const f of fasceList) {
+                if (f.personaleMinimo < 1) {
+                    throw new Error('Personale minimo deve essere >= 1');
+                }
+
+                // Only update personaleMinimo, strictly ignoring other fields to satisfy requirement (read-only)
+                await tx.fasciaReparto.update({
+                    where: { idFascia: f.idFascia },
+                    data: { personaleMinimo: parseInt(f.personaleMinimo) }
+                });
+            }
+        });
+    } catch (error) {
+        console.error('Update Department Error:', error);
+        return { message: 'Errore durante l\'aggiornamento.' };
+    }
+
+    revalidatePath(`/dashboard/responsabile/${responsabileId}/reparti`);
+    // NOTE: redirecting to the specific responsable's department list 
+    redirect(`/dashboard/responsabile/${responsabileId}/reparti`);
+}
