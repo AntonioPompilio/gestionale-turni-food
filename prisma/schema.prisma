@@ -37,6 +37,7 @@ model Reparto {
   nome      String @unique
   oraApertura String // Orario apertura staff (es. "07:30")
   oraChiusura String // Orario chiusura staff (es. "21:00")
+  stato       String @default("ATTIVO") // "ATTIVO" o "INATTIVO"
 
   // Relazioni
   fasce        FasciaReparto[]
