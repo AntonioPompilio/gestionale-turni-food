@@ -181,31 +181,25 @@ export async function updateEmployee(id, prevState, formData) {
     redirect(`/dashboard/responsabile/${session.userId}/dipendenti`);
 }
 
-// US3: eliminazione di un dipendente, per ora è semplificata, ma se il dipendente aveva ancora dei turni assegnati, non potrebbe essere eliminato(DA IMPLEMENTARE)
 // US3: Eliminazione logica (Soft Delete) / Toggle Status
 export async function toggleEmployeeStatus(id) {
-    console.log('[ACTION] toggleEmployeeStatus called for id:', id);
     const session = await verifySession();
     if (!session || session.role !== 'RESPONSABILE') {
-        console.log('[ACTION] Access denied');
         return { message: 'Accesso negato.' };
     }
 
     try {
         const user = await prisma.utente.findUnique({ where: { idUtente: id } });
         if (!user) {
-            console.log('[ACTION] User not found');
             return { message: 'Utente non trovato.' };
         }
 
         const newStatus = user.stato === 'ATTIVO' ? 'INATTIVO' : 'ATTIVO';
-        console.log(`[ACTION] Toggling status from ${user.stato} to ${newStatus}`);
 
         await prisma.utente.update({
             where: { idUtente: id },
             data: { stato: newStatus }
         });
-        console.log('[ACTION] Status updated in DB');
 
     } catch (error) {
         console.error('Toggle Status Error:', error);
@@ -264,4 +258,114 @@ export async function inviaRichiestaAssenza(prevState, formData) {
     revalidatePath(`/dashboard/dipendente/${session.userId}/richieste`);
     // Reindirizzo l'utente alla stessa pagina per "pulire" il form e mostrare la nuova richiesta
     redirect(`/dashboard/dipendente/${session.userId}/richieste`);
+}
+
+// US4: Creazione Reparto
+export async function createDepartment(prevState, formData) {
+    const session = await verifySession();
+    if (!session || session.role !== 'RESPONSABILE') {
+        return { message: 'Accesso negato.' };
+    }
+
+    const nome = formData.get('nome');
+    const oraApertura = formData.get('oraApertura');
+    const oraChiusura = formData.get('oraChiusura');
+    const fasceLungioJson = formData.get('fasce_lungio');
+    const fasceVendomJson = formData.get('fasce_vendom');
+
+    try {
+        const existingDept = await prisma.reparto.findUnique({ where: { nome } });
+        if (existingDept) return { message: `Il reparto "${nome}" esiste già.` };
+
+        let fasceLungioList = [];
+        let fasceVendomList = [];
+        try {
+            fasceLungioList = JSON.parse(fasceLungioJson);
+            fasceVendomList = JSON.parse(fasceVendomJson);
+        } catch (e) {
+            return { message: 'Errore nel formato delle fasce orarie.' };
+        }
+
+        await prisma.$transaction(async (tx) => {
+            const newDept = await tx.reparto.create({
+                data: {
+                    nome,
+                    oraApertura,
+                    oraChiusura
+                }
+            });
+
+            // Create LUN_GIO slots
+            for (const slot of fasceLungioList) {
+                await tx.fasciaReparto.create({
+                    data: {
+                        periodo: 'LUN_GIO',
+                        oraInizio: slot.start,
+                        oraFine: slot.end,
+                        personaleMinimo: parseInt(slot.minStaff),
+                        idReparto: newDept.idReparto
+                    }
+                });
+            }
+
+            // Create VEN_DOM slots
+            for (const slot of fasceVendomList) {
+                await tx.fasciaReparto.create({
+                    data: {
+                        periodo: 'VEN_DOM',
+                        oraInizio: slot.start,
+                        oraFine: slot.end,
+                        personaleMinimo: parseInt(slot.minStaff),
+                        idReparto: newDept.idReparto
+                    }
+                });
+            }
+        });
+
+    } catch (error) {
+        console.error('Create Department Error:', error);
+        return { message: 'Errore durante la creazione del reparto.' };
+    }
+
+    revalidatePath(`/dashboard/responsabile/${session.userId}/reparti`);
+    redirect(`/dashboard/responsabile/${session.userId}/reparti`);
+}
+
+// US5: Modifica Reparto (Personale Minimo Fasce)
+export async function updateDepartment(idReparto, responsabileId, prevState, formData) {
+    const session = await verifySession();
+    if (!session || session.role !== 'RESPONSABILE') {
+        return { message: 'Accesso negato.' };
+    }
+
+    const fasceJson = formData.get('fasce_json');
+    let fasceList = [];
+    try {
+        fasceList = JSON.parse(fasceJson);
+    } catch (e) {
+        return { message: 'Errore nel formato dati.' };
+    }
+
+    try {
+        await prisma.$transaction(async (tx) => {
+            for (const f of fasceList) {
+                if (f.personaleMinimo < 1) {
+                    throw new Error('Personale minimo deve essere >= 1');
+                }
+
+                // Only update personaleMinimo, strictly ignoring other fields to satisfy requirement (read-only)
+                await tx.fasciaReparto.update({
+                    where: { idFascia: f.idFascia },
+                    data: { personaleMinimo: parseInt(f.personaleMinimo) }
+                });
+            }
+        });
+    } catch (error) {
+        console.error('Update Department Error:', error);
+        return { message: 'Errore durante l\'aggiornamento.' };
+    }
+
+    revalidatePath(`/dashboard/responsabile/${responsabileId}/reparti`);
+    // NOTE: redirecting to the specific responsable's department list 
+    redirect(`/dashboard/responsabile/${responsabileId}/reparti`);
 }
