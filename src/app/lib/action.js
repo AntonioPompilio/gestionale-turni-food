@@ -260,76 +260,7 @@ export async function inviaRichiestaAssenza(prevState, formData) {
     redirect(`/dashboard/dipendente/${session.userId}/richieste`);
 }
 
-// US4: Creazione Reparto
-export async function createDepartment(prevState, formData) {
-    const session = await verifySession();
-    if (!session || session.role !== 'RESPONSABILE') {
-        return { message: 'Accesso negato.' };
-    }
 
-    const nome = formData.get('nome');
-    const oraApertura = formData.get('oraApertura');
-    const oraChiusura = formData.get('oraChiusura');
-    const fasceLungioJson = formData.get('fasce_lungio');
-    const fasceVendomJson = formData.get('fasce_vendom');
-
-    try {
-        const existingDept = await prisma.reparto.findUnique({ where: { nome } });
-        if (existingDept) return { message: `Il reparto "${nome}" esiste già.` };
-
-        let fasceLungioList = [];
-        let fasceVendomList = [];
-        try {
-            fasceLungioList = JSON.parse(fasceLungioJson);
-            fasceVendomList = JSON.parse(fasceVendomJson);
-        } catch (e) {
-            return { message: 'Errore nel formato delle fasce orarie.' };
-        }
-
-        await prisma.$transaction(async (tx) => {
-            const newDept = await tx.reparto.create({
-                data: {
-                    nome,
-                    oraApertura,
-                    oraChiusura
-                }
-            });
-
-            // Create LUN_GIO slots
-            for (const slot of fasceLungioList) {
-                await tx.fasciaReparto.create({
-                    data: {
-                        periodo: 'LUN_GIO',
-                        oraInizio: slot.start,
-                        oraFine: slot.end,
-                        personaleMinimo: parseInt(slot.minStaff),
-                        idReparto: newDept.idReparto
-                    }
-                });
-            }
-
-            // Create VEN_DOM slots
-            for (const slot of fasceVendomList) {
-                await tx.fasciaReparto.create({
-                    data: {
-                        periodo: 'VEN_DOM',
-                        oraInizio: slot.start,
-                        oraFine: slot.end,
-                        personaleMinimo: parseInt(slot.minStaff),
-                        idReparto: newDept.idReparto
-                    }
-                });
-            }
-        });
-
-    } catch (error) {
-        console.error('Create Department Error:', error);
-        return { message: 'Errore durante la creazione del reparto.' };
-    }
-
-    revalidatePath(`/dashboard/responsabile/${session.userId}/reparti`);
-    redirect(`/dashboard/responsabile/${session.userId}/reparti`);
-}
 
 // US5: Modifica Reparto (Personale Minimo Fasce)
 export async function updateDepartment(idReparto, responsabileId, prevState, formData) {
@@ -368,4 +299,32 @@ export async function updateDepartment(idReparto, responsabileId, prevState, for
     revalidatePath(`/dashboard/responsabile/${responsabileId}/reparti`);
     // NOTE: redirecting to the specific responsable's department list 
     redirect(`/dashboard/responsabile/${responsabileId}/reparti`);
+}
+
+// US6: Sospensione Reparto (Soft Delete / Toggle Status)
+export async function toggleDepartmentStatus(idReparto, responsabileId) {
+    const session = await verifySession();
+    if (!session || session.role !== 'RESPONSABILE') {
+        return { message: 'Accesso negato.' };
+    }
+
+    try {
+        const reparto = await prisma.reparto.findUnique({ where: { idReparto: idReparto } });
+        if (!reparto) {
+            return { message: 'Reparto non trovato.' };
+        }
+
+        const newStatus = reparto.stato === 'ATTIVO' ? 'INATTIVO' : 'ATTIVO';
+
+        await prisma.reparto.update({
+            where: { idReparto: idReparto },
+            data: { stato: newStatus }
+        });
+
+    } catch (error) {
+        console.error('Toggle Department Status Error:', error);
+        return { message: 'Errore durante l\'aggiornamento dello stato del reparto.' };
+    }
+
+    revalidatePath(`/dashboard/responsabile/${session.userId}/reparti`);
 }
