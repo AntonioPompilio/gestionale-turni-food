@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useTransition } from 'react';
-import { format, isSameDay } from 'date-fns';
+import { format, isSameDay, startOfDay, isBefore } from 'date-fns';
 import { it } from 'date-fns/locale';
 import { saveWeeklyShifts } from '@/app/lib/action';
 import Link from 'next/link';
@@ -75,16 +75,27 @@ export default function EditShiftGrid({ employees, weekDates, responsabileId, we
     // Convert string dates back to Date objects for display formatting
     const dates = weekDates.map(d => new Date(d));
 
-    // Calcola i giorni pubblicati (se un turno in quel giorno ha stato PUBBLICATA, tutto il giorno è Published)
-    // Questo assume che la ScheduleGiornaliera sia unica per giorno.
-    const publishedDays = new Set();
+    // Calcola i giorni read-only (Pubblicati o Passati)
+    // 1. Pubblicati: se la schedule è 'PUBBLICATA'
+    // 2. Passati: se la data è precedente a oggi
+    const readOnlyDays = new Set();
+    const today = startOfDay(new Date());
+
+    // Aggiungi giorni pubblicati
     employees.forEach(emp => {
         emp.turni.forEach(t => {
-            // Verifica se lo schedule è caricato e se lo stato è PUBBLICATA
             if (t.schedule && t.schedule.stato === 'PUBBLICATA') {
-                publishedDays.add(format(new Date(t.oraInizio), 'yyyy-MM-dd'));
+                readOnlyDays.add(format(new Date(t.oraInizio), 'yyyy-MM-dd'));
             }
         });
+    });
+
+    // Aggiungi giorni passati (iterando su weekDates che sono stringhe ISO o Date objects convertiti)
+    weekDates.forEach(d => {
+        const dateObj = new Date(d);
+        if (isBefore(startOfDay(dateObj), today)) {
+            readOnlyDays.add(format(dateObj, 'yyyy-MM-dd'));
+        }
     });
 
     return (
@@ -127,39 +138,39 @@ export default function EditShiftGrid({ employees, weekDates, responsabileId, we
                                 {dates.map((day) => {
                                     const dateStr = format(day, 'yyyy-MM-dd');
                                     const shift = shifts[employee.idUtente]?.[dateStr] || { start: '', end: '' };
-                                    const isPublished = publishedDays.has(dateStr);
+                                    const isReadOnly = readOnlyDays.has(dateStr);
 
                                     return (
-                                        <td key={`${employee.idUtente}-${dateStr}`} className={`px-2 py-2 border-r text-center align-top ${isPublished ? 'bg-gray-100 bg-opacity-50' : ''}`}>
+                                        <td key={`${employee.idUtente}-${dateStr}`} className={`px-2 py-2 border-r text-center align-top ${isReadOnly ? 'bg-gray-100 bg-opacity-50' : ''}`}>
                                             <div className="flex flex-col space-y-2">
                                                 <div className="flex items-center justify-center space-x-1">
-                                                    <span className={`text-xs font-semibold w-6 ${isPublished ? 'text-gray-500' : 'text-green-700'}`}>IN</span>
+                                                    <span className={`text-xs font-semibold w-6 ${isReadOnly ? 'text-gray-500' : 'text-green-700'}`}>IN</span>
                                                     <input
                                                         type="time"
                                                         value={shift.start}
-                                                        disabled={isPublished}
+                                                        disabled={isReadOnly}
                                                         onChange={(e) => handleTimeChange(employee.idUtente, dateStr, 'start', e.target.value)}
                                                         className={`px-1 py-1 text-xs border rounded text-gray-900 font-medium bg-white
-                                                            ${isPublished
+                                                            ${isReadOnly
                                                                 ? 'border-gray-200 text-gray-500 cursor-not-allowed bg-gray-50'
                                                                 : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
                                                             }`}
-                                                        title={isPublished ? "Turno pubblicato: non modificabile" : ""}
+                                                        title={isReadOnly ? "Turno bloccato (pubblicato o passato): non modificabile" : ""}
                                                     />
                                                 </div>
                                                 <div className="flex items-center justify-center space-x-1">
-                                                    <span className={`text-xs font-semibold w-6 ${isPublished ? 'text-gray-500' : 'text-red-700'}`}>OUT</span>
+                                                    <span className={`text-xs font-semibold w-6 ${isReadOnly ? 'text-gray-500' : 'text-red-700'}`}>OUT</span>
                                                     <input
                                                         type="time"
                                                         value={shift.end}
-                                                        disabled={isPublished}
+                                                        disabled={isReadOnly}
                                                         onChange={(e) => handleTimeChange(employee.idUtente, dateStr, 'end', e.target.value)}
                                                         className={`px-1 py-1 text-xs border rounded text-gray-900 font-medium bg-white
-                                                            ${isPublished
+                                                            ${isReadOnly
                                                                 ? 'border-gray-200 text-gray-500 cursor-not-allowed bg-gray-50'
                                                                 : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
                                                             }`}
-                                                        title={isPublished ? "Turno pubblicato: non modificabile" : ""}
+                                                        title={isReadOnly ? "Turno bloccato (pubblicato o passato): non modificabile" : ""}
                                                     />
                                                 </div>
                                             </div>

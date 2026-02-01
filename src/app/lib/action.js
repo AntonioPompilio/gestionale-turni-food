@@ -428,6 +428,17 @@ export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr)
                             throw new Error(`Impossibile modificare i turni del ${dateStr} perché sono stati PUBBLICATI.`);
                         }
 
+                        // Check 2: Date passate (Read-Only)
+                        // Calcoliamo "oggi" (start of day)
+                        const today = new Date();
+                        today.setHours(0, 0, 0, 0);
+                        const scheduleDate = new Date(dateObj); // dateObj è già Date, ma assicuriamoci
+                        scheduleDate.setHours(0, 0, 0, 0);
+
+                        if (scheduleDate < today) {
+                            throw new Error(`Impossibile modificare i turni del ${dateStr} perché è una data passata.`);
+                        }
+
                         // Se esiste ed è BOZZA, assicuriamoci che resti BOZZA o la aggiorniamo se necessario
                         if (schedule.stato !== 'BOZZA') {
                             await tx.scheduleGiornaliera.update({
