@@ -5,6 +5,7 @@ import { createSession, deleteSession, verifySession } from './session';
 import bcrypt from 'bcrypt';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { verifyGlobalCoverage } from './coverage';
 //funzione per autenticare l'utente
 export async function authenticate(prevState, formData) {
     const role = formData.get('role');
@@ -476,6 +477,12 @@ export async function publishWeeklyShifts(responsabileId, weekStartStr) {
         // Assicuriamoci che sia lunedì, anche se weekStartStr dovrebbe già esserlo
         // Ma per coerenza con il resto, fidiamoci della data passata o ricalcoliamo
         // Per semplicità usiamo la data passata come inizio
+
+        // US14: Verifica Copertura Globale
+        const coverageIssues = await verifyGlobalCoverage(weekStartStr);
+        if (coverageIssues.length > 0) {
+            return { status: 'understaffed', issues: coverageIssues };
+        }
 
         // Transaction per consistenza
         const result = await prisma.$transaction(async (tx) => {

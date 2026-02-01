@@ -197,11 +197,21 @@ async function main() {
       { n: 'Marco', c: 'Ricci', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 4 }] },
       { n: 'Elisa', c: 'Romano', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 3 }] },
       { n: 'Sara', c: 'Gallo', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 2 }] },
+      { n: 'Sofia', c: 'Bianchi', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 3 }] },
+      { n: 'Luca', c: 'Moretti', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 2 }] },
+      { n: 'Giulia', c: 'Neri', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 4 }] },
+      { n: 'Fabio', c: 'Rizzi', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 3 }] },
+      { n: 'Monica', c: 'Galli', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 5 }] },
 
       // RISTORANTE STAFF (Chefs)
       { n: 'Giacomo', c: 'Ferrari', q: [qChef.idQualifica], l: [{ id: ristorante.idReparto, lvl: 5 }] },
       { n: 'Martina', c: 'Greco', q: [qChef.idQualifica], l: [{ id: ristorante.idReparto, lvl: 4 }] },
       { n: 'Paolo', c: 'Bruno', q: [qChef.idQualifica], l: [{ id: ristorante.idReparto, lvl: 4 }] }, // Maybe Sous-chef
+      { n: 'Antonio', c: 'Russo', q: [qChef.idQualifica], l: [{ id: ristorante.idReparto, lvl: 3 }] },
+      { n: 'Elena', c: 'Marchetti', q: [qChef.idQualifica], l: [{ id: ristorante.idReparto, lvl: 3 }] },
+      { n: 'Roberto', c: 'Barbieri', q: [qChef.idQualifica], l: [{ id: ristorante.idReparto, lvl: 2 }] },
+      { n: 'Stefano', c: 'Longo', q: [qChef.idQualifica], l: [{ id: ristorante.idReparto, lvl: 3 }] },
+      { n: 'Laura', c: 'Pellegrini', q: [qChef.idQualifica], l: [{ id: ristorante.idReparto, lvl: 4 }] },
 
       // GENERIC STAFF (Jolly / Multi-reparto)
       { n: 'Chiara', c: 'Conti', q: [], l: [{ id: bar.idReparto, lvl: 3 }, { id: bistrot.idReparto, lvl: 4 }] },
@@ -212,6 +222,20 @@ async function main() {
       { n: 'Francesca', c: 'Rizzo', q: [], l: [{ id: bar.idReparto, lvl: 1 }] },
       { n: 'Giovanni', c: 'Sartori', q: [], l: [{ id: bistrot.idReparto, lvl: 3 }] },
       { n: 'Silvia', c: 'Caruso', q: [], l: [{ id: ristorante.idReparto, lvl: 1 }] },
+      { n: 'Matteo', c: 'Lombardi', q: [], l: [{ id: bar.idReparto, lvl: 2 }] },
+      { n: 'Valentina', c: 'Giordano', q: [], l: [{ id: bistrot.idReparto, lvl: 2 }] },
+      { n: 'Daniele', c: 'Villa', q: [], l: [{ id: ristorante.idReparto, lvl: 3 }] },
+      { n: 'Alessia', c: 'Ferri', q: [], l: [{ id: bar.idReparto, lvl: 3 }] },
+      { n: 'Simone', c: 'Piras', q: [], l: [{ id: bistrot.idReparto, lvl: 4 }] },
+      { n: 'Marta', c: 'Vitale', q: [], l: [{ id: ristorante.idReparto, lvl: 2 }] },
+      { n: 'Riccardo', c: 'Serra', q: [], l: [{ id: bistrot.idReparto, lvl: 3 }] },
+      { n: 'Giorgia', c: 'Farina', q: [], l: [{ id: ristorante.idReparto, lvl: 2 }] },
+      { n: 'Andrea', c: 'Battaglia', q: [], l: [{ id: bar.idReparto, lvl: 3 }] },
+      { n: 'Nicola', c: 'Riva', q: [], l: [{ id: bistrot.idReparto, lvl: 2 }] },
+      { n: 'Alice', c: 'Monti', q: [], l: [{ id: ristorante.idReparto, lvl: 3 }] },
+      { n: 'Beatrice', c: 'Gatti', q: [], l: [{ id: bar.idReparto, lvl: 2 }] },
+      { n: 'Tommaso', c: 'Sala', q: [], l: [{ id: bistrot.idReparto, lvl: 3 }] },
+      { n: 'Pietro', c: 'Pugliese', q: [], l: [{ id: ristorante.idReparto, lvl: 2 }] },
     ]
 
     for (const staff of staffList) {
@@ -221,31 +245,21 @@ async function main() {
     log(`Creati ${staffList.length + 1} utenti totali.`)
 
 
-    // 7. Schedulazione Settimana Corrente
-    log('--- Creazione Turni Settimana Corrente ---')
+    // 7. Schedulazione Settimana Specifica (26 Gennaio - 1 Febbraio 2026)
+    log('--- Creazione Turni Settimana 26 Gen - 1 Feb 2026 ---')
 
-    // Helper per trovare il lunedì della settimana corrente
-    const getMonday = (d) => {
-      const date = new Date(d);
-      const day = date.getDay();
-      const diff = date.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is sunday
-      return new Date(date.setDate(diff));
-    }
-
-    const today = new Date();
-    const currentMonday = getMonday(today);
+    // Start specifically on Monday Jan 26 2026
+    const specificMonday = new Date('2026-02-02T00:00:00');
 
     // Recupera dipendenti dal DB per avere gli ID corretti
-    // Ho bisogno di mapparli per username o ruolo per assegnare turni sensati, 
-    // ma per ora assegno turni casuali o a rotazione per la demo.
     const dbDipendenti = await prisma.utente.findMany({
       where: { ruolo: 'DIPENDENTE' }
     });
 
     // Loop per i 7 giorni della settimana
     for (let i = 0; i < 7; i++) {
-      const currentDate = new Date(currentMonday);
-      currentDate.setDate(currentMonday.getDate() + i);
+      const currentDate = new Date(specificMonday);
+      currentDate.setDate(specificMonday.getDate() + i);
       currentDate.setHours(0, 0, 0, 0);
 
       log(`Generating schedule for ${currentDate.toDateString()}...`);
@@ -258,31 +272,36 @@ async function main() {
         }
       });
 
-      // Assegna turni a un sottoinsieme di dipendenti (es. 70% dello staff lavora ogni giorno)
-      for (const dipendente of dbDipendenti) {
-        // Simuliamo giorni di riposo casuali (es. se id + giorno è pari/dispari, logica semplice)
-        // Se (id + i) % 3 === 0 -> riposo
-        if ((dipendente.idUtente + i) % 7 === 0) continue;
+      // Assegna turni per coprire TUTTI i requisiti
+      // Strategia brutale: Tutti lavorano tutto il giorno (o quasi) per garantire copertura
+      // Oppure dividiamo in 2 turni massicci: Mattina (07:30-14:30) e Pomeriggio (14:30-21:30)
 
-        // Definisci orari (Mattina o Pomeriggio)
-        const isMorning = (dipendente.idUtente + i) % 2 === 0;
+      for (let j = 0; j < dbDipendenti.length; j++) {
+        const dipendente = dbDipendenti[j];
 
-        const start = new Date(currentDate);
-        const end = new Date(currentDate);
+        // Assegnazione strategica per coprire 07:30 - 21:30
+        // Shift A: 07:30 - 15:30 (8h)
+        // Shift B: 11:30 - 19:30 (8h) -> Copre picco pranzo con A e inizia cena
+        // Shift C: 13:30 - 21:30 (8h) -> Copre picco pranzo (tardi) e cena
 
-        if (isMorning) {
-          // 09:00 - 15:00
-          start.setHours(9, 0, 0);
-          end.setHours(15, 0, 0);
+        let start = new Date(currentDate);
+        let end = new Date(currentDate);
+
+        const remainder = j % 3;
+
+        if (remainder === 0) {
+          // Shift A
+          start.setHours(7, 30, 0);
+          end.setHours(15, 30, 0);
+        } else if (remainder === 1) {
+          // Shift B
+          start.setHours(11, 30, 0);
+          end.setHours(19, 30, 0);
         } else {
-          // 15:00 - 21:00
-          start.setHours(15, 0, 0);
-          end.setHours(21, 0, 0);
+          // Shift C
+          start.setHours(13, 30, 0);
+          end.setHours(21, 30, 0);
         }
-
-        // Sottoturno (semplificato: tutto lavoro generico o legato al primo reparto dell'utente)
-        // Recuperiamo info reparto utente se servisse, ma per ora usiamo un default o null
-        // Per il seed usiamo un'attività casuale o 'Servizio'
 
         await prisma.turno.create({
           data: {
@@ -296,8 +315,7 @@ async function main() {
                   tipo: 'LAVORO',
                   oraInizio: start,
                   oraFine: end,
-                  // Assegna un reparto a caso tra i 3 creati
-                  idReparto: allReparti[dipendente.idUtente % 3].idReparto
+                  idReparto: allReparti[j % 3].idReparto
                 }
               ]
             }
