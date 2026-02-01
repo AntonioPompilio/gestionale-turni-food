@@ -254,7 +254,7 @@ async function main() {
       const schedule = await prisma.scheduleGiornaliera.create({
         data: {
           data: currentDate,
-          stato: 'PUBBLICATA'
+          stato: 'BOZZA'
         }
       });
 

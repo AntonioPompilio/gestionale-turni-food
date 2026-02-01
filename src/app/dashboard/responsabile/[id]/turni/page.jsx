@@ -4,6 +4,7 @@ import { it } from 'date-fns/locale';
 import React from 'react';
 import Link from 'next/link';
 import WeekPicker from '@/app/ui/dashboard/turni/week-picker';
+import PublishButton from '@/app/ui/dashboard/turni/publish-button';
 
 // Pagina Next.js (App Router). Essendo "async" e senza "use client",
 // gira sul SERVER e può fare fetch diretto ai dati.
@@ -180,7 +181,8 @@ export default async function Page({ params, searchParams }) {
                 </table>
             </div>
 
-            <div className="mt-4 flex justify-end">
+            <div className="mt-4 flex justify-end gap-x-4">
+                <PublishButton responsabileId={id} currentWeekStart={start} />
                 <Link
                     href={`/dashboard/responsabile/${id}/turni/modifica?date=${format(start, 'yyyy-MM-dd')}`}
                     className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700"
