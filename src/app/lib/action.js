@@ -5,6 +5,7 @@ import { createSession, deleteSession, verifySession } from './session';
 import bcrypt from 'bcrypt';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { verifyGlobalCoverage } from './coverage';
 //funzione per autenticare l'utente
 export async function authenticate(prevState, formData) {
     const role = formData.get('role');
@@ -462,4 +463,86 @@ export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr)
 
     revalidatePath(`/dashboard/responsabile/${responsabileId}/turni`);
     redirect(`/dashboard/responsabile/${responsabileId}/turni?date=${weekStartStr}`);
+}
+
+// US16: Pubblicazione turni
+export async function publishWeeklyShifts(responsabileId, weekStartStr) {
+    const session = await verifySession();
+    if (!session || session.role !== 'RESPONSABILE') {
+        return { message: 'Accesso negato.' };
+    }
+
+    try {
+        const weekStart = new Date(weekStartStr);
+        // Assicuriamoci che sia lunedì, anche se weekStartStr dovrebbe già esserlo
+        // Ma per coerenza con il resto, fidiamoci della data passata o ricalcoliamo
+        // Per semplicità usiamo la data passata come inizio
+
+        // US14: Verifica Copertura Globale
+        const coverageIssues = await verifyGlobalCoverage(weekStartStr);
+        if (coverageIssues.length > 0) {
+            return { status: 'understaffed', issues: coverageIssues };
+        }
+
+        // Transaction per consistenza
+        const result = await prisma.$transaction(async (tx) => {
+            // Cerchiamo tutte le schedule della settimana (7 giorni)
+            // Dobbiamo trovare le schedule che ricadono in [weekStart, weekStart + 6 days]
+
+            // Costruiamo range date con buffer per gestire fuso orario (es. Seed crea a 23:00 UTC del giorno prima)
+            // Assumiamo che weekStart sia lunedì UTC 00:00
+
+            const startRange = new Date(weekStart);
+            startRange.setHours(startRange.getHours() - 6); // es. Domenica 18:00 UTC
+
+            const endRange = new Date(weekStart);
+            endRange.setDate(endRange.getDate() + 7);
+            endRange.setHours(endRange.getHours() - 6); // es. Domenica successiva 18:00 UTC
+
+            // Recuperiamo le schedule esistenti in questo range
+            const schedules = await tx.scheduleGiornaliera.findMany({
+                where: {
+                    data: {
+                        gte: startRange,
+                        lt: endRange
+                    }
+                }
+            });
+
+            // Se non c'è nessuna schedule, non c'è nulla da pubblicare.
+            // O consideriamo che sia "tutto già pubblicato" (vuoto) o "successo".
+            if (schedules.length === 0) {
+                // Tuttavia, l'utente vede la griglia. Se è vuota, tecnicamente è "published empty".
+                // Ma il requisito dice: "se l'utente tenta di pubblicare una settimana in cui i turni sono già tutti pubblicati... scritta temporanea"
+                // Se non esistono record, non sono "già pubblicati" nel senso di "stato=PUBBLICATO".
+                // Ma se non ci sono bozze, forse dovremmo dire "Già pubblicato"?
+                // Controlliamo se ce n'è almeno una in BOZZA.
+                return { status: 'already_published' };
+            }
+
+            // Controlliamo se sono TUTTE GIÀ PUBBLICATE
+            const allPublished = schedules.every(s => s.stato === 'PUBBLICATA');
+            if (allPublished) {
+                return { status: 'already_published' };
+            }
+
+            // Se c'è almeno una NON pubblicata (quindi BOZZA), pubblichiamo quelle in BOZZA.
+            await tx.scheduleGiornaliera.updateMany({
+                where: {
+                    idSchedule: { in: schedules.map(s => s.idSchedule) },
+                    stato: 'BOZZA'
+                },
+                data: { stato: 'PUBBLICATA' }
+            });
+
+            return { status: 'success' };
+        });
+
+        revalidatePath(`/dashboard/responsabile/${responsabileId}/turni`);
+        return result;
+
+    } catch (error) {
+        console.error('Publish Shifts Error:', error);
+        return { message: 'Errore durante la pubblicazione dei turni.' };
+    }
 }
