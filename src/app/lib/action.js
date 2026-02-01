@@ -407,10 +407,28 @@ export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr)
                             }
                         });
                     } else {
-                        // Se esiste, assicuriamoci che sia in stato BOZZA o aggiorniamola?
-                        // Il requisito dice "i turni salvati devono avere stato = BOZZA".
-                        // Se la schedule era pubblicata, forse dovremmo riportarla a BOZZA se stiamo facendo modifiche?
-                        // Per ora aggiorniamo lo stato a BOZZA per sicurezza se stiamo salvando modifiche manuali.
+                        // Se è PUBBLICATA, non possiamo modificarla!
+                        // Lanciamo un errore o saltiamo? Il requisito dice "rifiutata (errore o return controllato)"
+                        // Se la UI è fatta bene, non dovremmo arrivare qui, ma sicurezza prima di tutto.
+                        if (schedule.stato === 'PUBBLICATA') {
+                            // Se stiamo cercando di modificare qualcosa su una schedule pubblicata
+                            // Verifichiamo se c'è un cambiamento reale? 
+                            // Per semplicità, blocchiamo qualsiasi scrittura su date pubblicate.
+                            // MA: shiftsData potrebbe contenere dati invariati. 
+                            // Però il task boundary dice "modifica turni". 
+                            // Se l'utente preme salva, invia tutto lo stato.
+                            // Se invia lo stesso stato invariato, non importa. 
+                            // Se invia modifiche su published, errore.
+
+                            // Comunque, per sicurezza estrema, se è PUBBLICATA, ignoriamo le modifiche per quel giorno
+                            // e magari logghiamo un warning. Oppure lanciamo errore se vediamo che stiamo cambiando i dati.
+                            // Per ora: BLOCCA SEVERAMENTE se c'è un tentativo di modifica.
+
+                            // Siccome non stiamo facendo un diff granulare qui, lanciare errore bloccherebbe tutto il form.
+                            throw new Error(`Impossibile modificare i turni del ${dateStr} perché sono stati PUBBLICATI.`);
+                        }
+
+                        // Se esiste ed è BOZZA, assicuriamoci che resti BOZZA o la aggiorniamo se necessario
                         if (schedule.stato !== 'BOZZA') {
                             await tx.scheduleGiornaliera.update({
                                 where: { idSchedule: schedule.idSchedule },
