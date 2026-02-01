@@ -134,21 +134,31 @@ export default async function Page({ params, searchParams }) {
                                     const startTime = shift ? format(new Date(shift.oraInizio), 'HH:mm') : '';
                                     const endTime = shift ? format(new Date(shift.oraFine), 'HH:mm') : '';
 
+                                    const isBozza = shift?.schedule?.stato === 'BOZZA';
+
+                                    // Classi base
+                                    let startClass = 'px-2 py-2 border-r text-center';
+                                    let endClass = 'px-2 py-2 border-r text-center';
+
+                                    if (shift) {
+                                        if (isBozza) {
+                                            startClass += ' bg-gray-100 text-gray-600 font-semibold italic';
+                                            endClass += ' bg-gray-100 text-gray-600 font-semibold italic';
+                                        } else {
+                                            startClass += ' bg-green-50 text-green-700 font-semibold';
+                                            endClass += ' bg-red-50 text-red-700 font-semibold';
+                                        }
+                                    }
+
                                     return (
                                         <React.Fragment key={`${employee.idUtente}-${day.toISOString()}`}>
-                                            {/* Colonna "In": verde se esiste un turno */}
-                                            <td
-                                                className={`px-2 py-2 border-r text-center ${shift ? 'bg-green-50 text-green-700 font-semibold' : ''
-                                                    }`}
-                                            >
+                                            {/* Colonna "In" */}
+                                            <td className={startClass}>
                                                 {startTime}
                                             </td>
 
-                                            {/* Colonna "Out": rosso se esiste un turno */}
-                                            <td
-                                                className={`px-2 py-2 border-r text-center ${shift ? 'bg-red-50 text-red-700 font-semibold' : ''
-                                                    }`}
-                                            >
+                                            {/* Colonna "Out" */}
+                                            <td className={endClass}>
                                                 {endTime}
                                             </td>
                                         </React.Fragment>

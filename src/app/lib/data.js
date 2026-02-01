@@ -59,6 +59,7 @@ export async function fetchWeeklyShifts(startOfWeek, endOfWeek) {
                     },
                     include: {
                         sottoturni: true, // Potrebbe servire per dettagli extra
+                        schedule: true, // Needed to check status (BOZZA/PUBBLICATA)
                     }
                 },
             },
