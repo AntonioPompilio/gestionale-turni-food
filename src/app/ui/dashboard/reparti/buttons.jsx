@@ -1,0 +1,73 @@
+'use client';
+
+import { toggleDepartmentStatus } from '@/app/lib/action';
+import { useActionState, useState, useEffect } from 'react';
+import { PowerIcon } from '@heroicons/react/24/outline';
+
+export function ToggleDepartmentButton({ id, responsabileId, status }) {
+    const [showConfirm, setShowConfirm] = useState(false);
+
+    // Bindiamo sia l'ID del reparto che l'ID del responsabile (per il redirect)
+    const [errorMessage, formAction] = useActionState(toggleDepartmentStatus.bind(null, id, responsabileId), null);
+
+    const isAttivo = status === 'ATTIVO';
+    const actionLabel = isAttivo ? 'Disattiva Reparto' : 'Riattiva Reparto';
+    const title = isAttivo ? 'Disattiva' : 'Riattiva';
+
+    // Stile bottone: Rosso per disattivare (ban/power off), Verde per riattivare
+    const buttonStyle = isAttivo
+        ? "p-2 rounded-md hover:bg-red-50 text-gray-500 hover:text-red-600 transition-colors"
+        : "p-2 rounded-md hover:bg-green-50 text-gray-500 hover:text-green-600 transition-colors";
+
+    useEffect(() => {
+        setShowConfirm(false);
+    }, [status]);
+
+    const handleToggle = (e) => {
+        e.preventDefault();
+        setShowConfirm(true);
+    };
+
+    return (
+        <>
+            <button
+                onClick={handleToggle}
+                className={buttonStyle}
+                title={title}
+            >
+                <PowerIcon className="w-5 h-5" />
+            </button>
+
+            {showConfirm && (
+                <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full flex items-center justify-center z-50">
+                    <div className="bg-white p-5 rounded-lg shadow-xl max-w-sm mx-auto">
+                        <h3 className="text-lg font-bold text-gray-900 mb-4">
+                            {isAttivo ? 'Sospendi Reparto' : 'Riattiva Reparto'}
+                        </h3>
+                        <p className="text-gray-600 mb-6">
+                            {isAttivo
+                                ? 'Sei sicuro di voler sospendere questo reparto? Sarà visibile come disattivato.'
+                                : 'Sei sicuro di voler riattivare questo reparto?'}
+                        </p>
+                        <div className="flex justify-end gap-4">
+                            <button
+                                onClick={() => setShowConfirm(false)}
+                                className="px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300"
+                            >
+                                Annulla
+                            </button>
+                            <form action={formAction}>
+                                <button
+                                    type="submit"
+                                    className={`px-4 py-2 rounded text-white ${isAttivo ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'}`}
+                                >
+                                    {isAttivo ? 'Sospendi' : 'Riattiva'}
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </>
+    );
+}

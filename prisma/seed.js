@@ -39,21 +39,24 @@ async function main() {
       data: {
         nome: 'Bar',
         oraApertura: '07:30',
-        oraChiusura: '21:00'
+        oraChiusura: '21:00',
+        stato: 'ATTIVO'
       }
     })
     const ristorante = await prisma.reparto.create({
       data: {
         nome: 'Ristorante',
         oraApertura: '07:30',
-        oraChiusura: '21:00'
+        oraChiusura: '21:00',
+        stato: 'ATTIVO'
       }
     })
     const bistrot = await prisma.reparto.create({
       data: {
         nome: 'Bistrot',
         oraApertura: '07:30',
-        oraChiusura: '21:30'
+        oraChiusura: '21:30',
+        stato: 'ATTIVO'
       }
     })
 
