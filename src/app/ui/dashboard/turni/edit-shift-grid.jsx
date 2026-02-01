@@ -34,12 +34,8 @@ export default function EditShiftGrid({ employees, weekDates, responsabileId, we
 
             dayShift[field] = value;
 
-            // Se entrambi vuoti, rimuoviamo la entry per pulizia (opzionale, ma utile)
-            if (!dayShift.start && !dayShift.end) {
-                delete userShifts[dateStr];
-            } else {
-                userShifts[dateStr] = dayShift;
-            }
+            // Aggiorniamo sempre lo stato, anche se vuoto, per permettere al server di capire la cancellazione
+            userShifts[dateStr] = dayShift;
 
             return { ...prev, [userId]: userShifts };
         });
