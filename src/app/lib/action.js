@@ -297,6 +297,7 @@ export async function updateDepartment(idReparto, responsabileId, prevState, for
     }
 
     revalidatePath(`/dashboard/responsabile/${responsabileId}/reparti`);
+    revalidatePath(`/dashboard/responsabile/${responsabileId}/reparti`);
     // NOTE: redirecting to the specific responsable's department list 
     redirect(`/dashboard/responsabile/${responsabileId}/reparti`);
 }
@@ -327,4 +328,138 @@ export async function toggleDepartmentStatus(idReparto, responsabileId) {
     }
 
     revalidatePath(`/dashboard/responsabile/${session.userId}/reparti`);
+}
+
+// US7: Creazione manuale turni (Salvataggio)
+export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr) {
+    const session = await verifySession();
+    if (!session || session.role !== 'RESPONSABILE') {
+        return { message: 'Accesso negato.' };
+    }
+
+    // shiftsData struct: { userId: { 'YYYY-MM-DD': { start: 'HH:mm', end: 'HH:mm' } } }
+    // weekStartStr: ISO string of the start of the week (Monday)
+
+    try {
+        await prisma.$transaction(async (tx) => {
+            // Iteriamo sui dati ricevuti
+            for (const [userIdStr, daysMap] of Object.entries(shiftsData)) {
+                const userId = parseInt(userIdStr);
+
+                for (const [dateStr, times] of Object.entries(daysMap)) {
+                    // dateStr es: "2026-02-02"
+                    // times: { start: "09:00", end: "14:00" } oppure null/empty se cancellato
+
+                    const dateObj = new Date(dateStr); // Attenzione a timezone, ma assumiamo dateStr YYYY-MM-DD sia locale o gestita correttamente
+
+                    // 1. Assicuriamoci che esista la ScheduleGiornaliera per questa data
+                    // Cerca o crea
+                    let schedule = await tx.scheduleGiornaliera.findFirst({
+                        where: { data: dateObj }
+                    });
+
+                    if (!schedule) {
+                        schedule = await tx.scheduleGiornaliera.create({
+                            data: {
+                                data: dateObj,
+                                stato: 'BOZZA'
+                            }
+                        });
+                    } else {
+                        // Se è PUBBLICATA, non possiamo modificarla!
+                        // Lanciamo un errore o saltiamo? Il requisito dice "rifiutata (errore o return controllato)"
+                        // Se la UI è fatta bene, non dovremmo arrivare qui, ma sicurezza prima di tutto.
+                        if (schedule.stato === 'PUBBLICATA') {
+                            // Se stiamo cercando di modificare qualcosa su una schedule pubblicata
+                            // Verifichiamo se c'è un cambiamento reale? 
+                            // Per semplicità, blocchiamo qualsiasi scrittura su date pubblicate.
+                            // MA: shiftsData potrebbe contenere dati invariati. 
+                            // Però il task boundary dice "modifica turni". 
+                            // Se l'utente preme salva, invia tutto lo stato.
+                            // Se invia lo stesso stato invariato, non importa. 
+                            // Se invia modifiche su published, errore.
+
+                            // Comunque, per sicurezza estrema, se è PUBBLICATA, ignoriamo le modifiche per quel giorno
+                            // e magari logghiamo un warning. Oppure lanciamo errore se vediamo che stiamo cambiando i dati.
+                            // Per ora: BLOCCA SEVERAMENTE se c'è un tentativo di modifica.
+
+                            // Siccome non stiamo facendo un diff granulare qui, lanciare errore bloccherebbe tutto il form.
+                            throw new Error(`Impossibile modificare i turni del ${dateStr} perché sono stati PUBBLICATI.`);
+                        }
+
+                        // Check 2: Date passate (Read-Only)
+                        // Calcoliamo "oggi" (start of day)
+                        const today = new Date();
+                        today.setHours(0, 0, 0, 0);
+                        const scheduleDate = new Date(dateObj); // dateObj è già Date, ma assicuriamoci
+                        scheduleDate.setHours(0, 0, 0, 0);
+
+                        if (scheduleDate < today) {
+                            throw new Error(`Impossibile modificare i turni del ${dateStr} perché è una data passata.`);
+                        }
+
+                        // Se esiste ed è BOZZA, assicuriamoci che resti BOZZA o la aggiorniamo se necessario
+                        if (schedule.stato !== 'BOZZA') {
+                            await tx.scheduleGiornaliera.update({
+                                where: { idSchedule: schedule.idSchedule },
+                                data: { stato: 'BOZZA' }
+                            });
+                        }
+                    }
+
+                    // 2. Gestione del Turno
+                    // Cerchiamo se esiste già un turno per questo utente in questa schedule
+                    const existingTurno = await tx.turno.findFirst({
+                        where: {
+                            idSchedule: schedule.idSchedule,
+                            idUtente: userId
+                        }
+                    });
+
+                    // Caso A: Cancellazione (times è null o vuoto)
+                    if (!times || (!times.start && !times.end)) {
+                        if (existingTurno) {
+                            // Elimina anche i sottoturni collegati (cascade se configurato, altrimenti manuale)
+                            await tx.sottoturno.deleteMany({ where: { idTurno: existingTurno.idTurno } });
+                            await tx.turno.delete({ where: { idTurno: existingTurno.idTurno } });
+                        }
+                        continue;
+                    }
+
+                    // Caso B: Creazione o Modifica
+                    // Costruiamo i datetime completi.
+                    // dateStr = "2026-02-02", times.start = "09:00" -> "2026-02-02T09:00:00"
+                    // ATTENZIONE: le date in JS/Prisma sono oggetto Date.
+                    // Assumiamo che l'input sia coerente.
+                    const startDateTime = new Date(`${dateStr}T${times.start}`);
+                    const endDateTime = new Date(`${dateStr}T${times.end}`);
+
+                    if (existingTurno) {
+                        await tx.turno.update({
+                            where: { idTurno: existingTurno.idTurno },
+                            data: {
+                                oraInizio: startDateTime,
+                                oraFine: endDateTime
+                            }
+                        });
+                    } else {
+                        await tx.turno.create({
+                            data: {
+                                oraInizio: startDateTime,
+                                oraFine: endDateTime,
+                                idSchedule: schedule.idSchedule,
+                                idUtente: userId
+                            }
+                        });
+                    }
+                }
+            }
+        });
+    } catch (error) {
+        console.error('Save Shifts Error:', error);
+        return { message: 'Errore durante il salvataggio dei turni.' };
+    }
+
+    revalidatePath(`/dashboard/responsabile/${responsabileId}/turni`);
+    redirect(`/dashboard/responsabile/${responsabileId}/turni?date=${weekStartStr}`);
 }
