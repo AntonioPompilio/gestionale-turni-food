@@ -13,12 +13,27 @@ export default function NavLinks({ userId }) {
 
     // Definizione dei link della sidebar/navbar
     // Gli href sono dinamici e dipendono dallo userId del responsabile
-    const links = [
+    // Determina se siamo nella sezione dipendente o responsabile
+    const isDipendente = pathname.includes('/dashboard/dipendente/');
+
+    let links = [];
+
+    if (isDipendente) {
+        links = [
+
+            { name: 'Il mio Profilo', href: `/dashboard/dipendente/${userId}/profilo` },
+            { name: 'Gestisci Assenze', href: `/dashboard/dipendente/${userId}/richieste` },
+        ];
+    } else {
+        // Default: Links per il responsabile
+        links = [
         { name: 'Turni', href: `/dashboard/responsabile/${userId}/turni` },
         { name: 'Reparti', href: `/dashboard/responsabile/${userId}/reparti` },
         { name: 'Dipendenti', href: `/dashboard/responsabile/${userId}/dipendenti` },
         { name: 'Assenze', href: `/dashboard/responsabile/${userId}/assenze` },
     ];
+    }
+  
 
     return (
         <>
