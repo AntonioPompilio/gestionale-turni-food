@@ -77,17 +77,19 @@ export default async function Page({ params, searchParams }) {
                                         className={`px-2 py-2 border-r min-w-[140px] ${isToday
                                             ? 'bg-blue-100 border-b-2 border-blue-500 text-blue-800'
                                             : 'bg-gray-100 text-gray-700'
-                                            }`}
+                                            } hover:bg-blue-50 transition-colors cursor-pointer`}
                                     >
-                                        {/* Nome del giorno in italiano (lunedì, martedì, ...) */}
-                                        <div className="font-bold">
-                                            {format(day, 'EEEE', { locale: it })}
-                                        </div>
+                                        <Link href={`/dashboard/responsabile/${id}/turni/${format(day, 'yyyy-MM-dd')}`} className="block h-full w-full">
+                                            {/* Nome del giorno in italiano (lunedì, martedì, ...) */}
+                                            <div className="font-bold">
+                                                {format(day, 'EEEE', { locale: it })}
+                                            </div>
 
-                                        {/* Data (dd/MM/yyyy) */}
-                                        <div className="font-normal">
-                                            {format(day, 'dd/MM/yyyy')}
-                                        </div>
+                                            {/* Data (dd/MM/yyyy) */}
+                                            <div className="font-normal">
+                                                {format(day, 'dd/MM/yyyy')}
+                                            </div>
+                                        </Link>
                                     </th>
                                 );
                             })}
