@@ -343,9 +343,56 @@ export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr)
 
     try {
         await prisma.$transaction(async (tx) => {
+            // Pre-fetch absences validation (Safety Net)
+            // It's expensive to query for every single shift, so let's check broadly or inside loop?
+            // Inside loop is fine given N users is small.
+            // Or better: for each user we are saving, check their absences.
+
             // Iteriamo sui dati ricevuti
             for (const [userIdStr, daysMap] of Object.entries(shiftsData)) {
                 const userId = parseInt(userIdStr);
+
+                // Fetch approvals for this user only once if needed, or query specifically.
+                // Let's do it inside the loop for simplicity and correctness with transaction.
+
+                // Get approved absences for this user
+                // We need to check if ANY of the dates being saved overlaps with an approved absence.
+                const datesToSave = Object.keys(daysMap).filter(d => {
+                    // Only care if we are saving actual times (not deleting)
+                    // But wait, if we are deleting, it's fine. We only block CREATION/UPDATE on absence days.
+                    const t = daysMap[d];
+                    return t && (t.start || t.end);
+                });
+
+                if (datesToSave.length > 0) {
+                    // Check overlap with absences
+                    const activeAbsences = await tx.richiestaAssenza.findMany({
+                        where: {
+                            idUtente: userId,
+                            stato: 'APPROVATA',
+                            // Overlap with any of the dates? 
+                            // It's harder to do "ANY of these dates" in one query without many ORs.
+                            // Easier: Get all approved absences for the user that intersect the *min* and *max* date of this batch? 
+                            // Or just all future/current stats.
+                            // Let's just find overlapping absences for each specific date being saved.
+                        }
+                    });
+
+                    for (const dateStr of datesToSave) {
+                        const shiftDate = new Date(dateStr);
+                        shiftDate.setHours(0, 0, 0, 0);
+
+                        const Conflict = activeAbsences.find(a => {
+                            const start = new Date(a.dataInizio); start.setHours(0, 0, 0, 0);
+                            const end = new Date(a.dataFine); end.setHours(23, 59, 59, 999);
+                            return shiftDate >= start && shiftDate <= end;
+                        });
+
+                        if (Conflict) {
+                            throw new Error(`Impossibile salvare turno per il dipendente (ID: ${userId}) il ${dateStr}: Assenza Approvata.`);
+                        }
+                    }
+                }
 
                 for (const [dateStr, times] of Object.entries(daysMap)) {
                     // dateStr es: "2026-02-02"

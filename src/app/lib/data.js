@@ -58,10 +58,20 @@ export async function fetchWeeklyShifts(startOfWeek, endOfWeek) {
                         oraInizio: 'asc',
                     },
                     include: {
-                        sottoturni: true, // Potrebbe servire per dettagli extra
-                        schedule: true, // Needed to check status (BOZZA/PUBBLICATA)
+                        sottoturni: true,
+                        schedule: true,
                     }
                 },
+                richiesteAssenza: {
+                    where: {
+                        stato: 'APPROVATA',
+                        // Controllo overlap con la settimana:
+                        // (StartA <= EndB) and (EndA >= StartB)
+                        // Qui: RequestStart <= WeekEnd AND RequestEnd >= WeekStart
+                        dataInizio: { lte: endOfWeek },
+                        dataFine: { gte: startOfWeek }
+                    }
+                }
             },
         });
         return employees;
@@ -211,3 +221,61 @@ export async function fetchDailyPublishedSchedule(dateStr) {
     }
 }
 
+
+// US13: Visualizzazione Turni Giornalieri
+export async function fetchDailyShifts(date) {
+    try {
+        // Range di ricerca: intera giornata specificata
+        // date è una stringa "YYYY-MM-DD" o un oggetto Date
+        const dayStart = new Date(date);
+        dayStart.setHours(0, 0, 0, 0);
+
+        const dayEnd = new Date(date);
+        dayEnd.setHours(23, 59, 59, 999);
+
+        const employees = await prisma.utente.findMany({
+            where: {
+                ruolo: 'DIPENDENTE',
+                // Filtriamo solo utenti che hanno ALMENO UN turno in quel giorno
+                turni: {
+                    some: {
+                        oraInizio: {
+                            gte: dayStart,//gte = greater than or equal to
+                            lte: dayEnd//lte = less than or equal to
+                        }
+                    }
+                }
+            },
+            orderBy: [
+                { cognome: 'asc' },
+                { nome: 'asc' }
+            ],
+            include: {
+                turni: {
+                    where: {
+                        oraInizio: {
+                            gte: dayStart,
+                            lte: dayEnd
+                        }
+                    },
+                    include: {
+                        sottoturni: {
+                            include: {
+                                reparto: true,
+                                attivita: true
+                            },
+                            orderBy: {
+                                oraInizio: 'asc'
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        return employees;
+    } catch (error) {
+        console.error('Database Error (Daily Shifts):', error);
+        throw new Error('Failed to fetch daily shifts.');
+    }
+}

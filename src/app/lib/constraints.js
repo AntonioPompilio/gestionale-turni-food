@@ -1,29 +1,33 @@
-
 import prisma from './prisma';
 
 /**
- * Verifies employee constraints for a given week.
- * Constraints checked:
- * 1. Max 40 hours per week per employee.
- * 2. Min 11 hours rest between consecutive shifts.
- * 3. At least 1 day off (24h) in the week (at least one day with 0 shifts).
- *
- * @param {string} weekStartStr - ISO string of the week start (Monday).
- * @returns {Promise<Array>} - List of constraint violations.
+ * Verifica vincoli sui turni dei dipendenti per una settimana.
+ * Vincoli controllati:
+ * 1) Max 40 ore settimanali per dipendente
+ * 2) Min 11 ore di riposo tra turni consecutivi
+ * 3) Almeno 1 giorno libero (un giorno senza alcun turno nella settimana lun–dom)
+ * ISO STRING = formato standard per le date es : 2026-02-02T14:30:00.000Z
+ * @param {string} weekStartStr - ISO string della data di inizio settimana (Lunedì).
+ * @returns {Promise<Array>} - Lista di violazioni dei vincoli, viene returnato un array di oggetti , 
+ * con promise perche' l'azione di verifica dei constraint sarà asincrona.
+ * 
  */
 export async function verifyConstraints(weekStartStr) {
+    // Converte la stringa in Date
     const weekStart = new Date(weekStartStr);
 
-    // Define range (Monday 00:00 to Sunday 23:59 approx, similar to coverage.js logic)
-    // Using buffer to handle timezone offsets if needed, assuming the same logic as coverage.js
+    // Definisce il range della settimana, con buffer -6 ore (come coverage.js), per evitare problemi dovuti al fuso orario
+    // Range: [startRange, endRange)
     const startRange = new Date(weekStart);
     startRange.setHours(startRange.getHours() - 6);
 
     const endRange = new Date(weekStart);
-    endRange.setDate(endRange.getDate() + 7);
-    endRange.setHours(endRange.getHours() - 6);
+    endRange.setDate(endRange.getDate() + 7);     // +7 giorni (esclusivo)
+    endRange.setHours(endRange.getHours() - 6);   // stesso buffer
 
-    // Fetch schedules with turns and user details
+    // Query: prende tutte le schedule giornaliere nel range,
+    // includendo i turni e i dettagli utente del turno.
+    // Ordina per data crescente.
     const schedules = await prisma.scheduleGiornaliera.findMany({
         where: {
             data: {
@@ -44,46 +48,61 @@ export async function verifyConstraints(weekStartStr) {
     });
 
     const issues = [];
-    const employeeShifts = {}; // Map: userId -> { user: Obj, shifts: [] }
 
-    // 1. Group shifts by employee
+    // Mappa: userId -> { user: Obj, shifts: [], workedDays: Set }
+    // shifts contiene oggetti { start, end, dayTime }
+    // workedDays tiene traccia dei giorni (YYYY-MM-DD) in cui il dipendente ha lavorato
+    const employeeShifts = {};
+
+    // 1) Raggruppa i turni per dipendente
     schedules.forEach(schedule => {
-        // We need the date of the schedule to verify the "1 day off" constraint properly
-        // Note: schedule.data is a Date object representing the day
+        // schedule.data è la data del "giorno" (Date)
         if (schedule.turni) {
             schedule.turni.forEach(turno => {
+                // Se non esiste ancora la chiave per questo utente, inizializza
                 if (!employeeShifts[turno.idUtente]) {
                     employeeShifts[turno.idUtente] = {
-                        user: turno.utente,
-                        shifts: [],
-                        workedDays: new Set()
+                        user: turno.utente,     // dati anagrafici
+                        shifts: [],             // lista turni
+                        workedDays: new Set()   // set dei giorni lavorati
                     };
                 }
+
+                // Aggiunge il turno alla lista dell'utente
                 employeeShifts[turno.idUtente].shifts.push({
                     start: new Date(turno.oraInizio),
                     end: new Date(turno.oraFine),
-                    dayTime: schedule.data.getTime() // For day off check
+
+                    // dayTime non viene usato più avanti nel codice,
+                    // ma può essere utile per ordinamenti o debug.
+                    dayTime: schedule.data.getTime()
                 });
 
-                // Track worked days (using schedule date to identify distinct days)
-                // Assuming one schedule per day
-                employeeShifts[turno.idUtente].workedDays.add(schedule.data.toISOString().split('T')[0]);
+                // Aggiunge il giorno lavorato in formato YYYY-MM-DD
+                // (usando la data dello schedule come identificatore di giorno)
+                employeeShifts[turno.idUtente].workedDays.add(
+                    schedule.data.toISOString().split('T')[0]
+                );
             });
         }
     });
 
-    // 2. Check constraints for each employee
+    // 2) Controlla vincoli per ogni dipendente
     for (const userId in employeeShifts) {
         const { user, shifts, workedDays } = employeeShifts[userId];
         const fullName = `${user.nome} ${user.cognome}`;
 
-        // --- Constraint 1: Max 40 hours ---
+        // --- Vincolo 1: Max 40 ore settimanali ---
+        // Somma la durata di tutti i turni in millisecondi
         let totalMs = 0;
         shifts.forEach(s => {
             totalMs += (s.end - s.start);
         });
+
+        // Converte in ore
         const totalHours = totalMs / (1000 * 60 * 60);
 
+        // Se supera 40 ore, segnala violazione
         if (totalHours > 40) {
             issues.push({
                 type: 'max_hours',
@@ -93,17 +112,20 @@ export async function verifyConstraints(weekStartStr) {
             });
         }
 
-        // --- Constraint 2: Min 11 hours rest ---
-        // Sort shifts chronologically
+        // --- Vincolo 2: Min 11 ore di riposo ---
+        // Ordina i turni cronologicamente per calcolare gli intervalli di riposo
         shifts.sort((a, b) => a.start - b.start);
 
+        // Confronta ogni turno con il successivo
         for (let i = 0; i < shifts.length - 1; i++) {
             const currentEnd = shifts[i].end;
             const nextStart = shifts[i + 1].start;
 
+            // Tempo di riposo = nextStart - currentEnd
             const diffMs = nextStart - currentEnd;
             const diffHours = diffMs / (1000 * 60 * 60);
 
+            // Se riposo < 11 ore, segnala violazione
             if (diffHours < 11) {
                 issues.push({
                     type: 'rest_time',
@@ -114,11 +136,9 @@ export async function verifyConstraints(weekStartStr) {
             }
         }
 
-        // --- Constraint 3: At least 1 day off ---
-        // Requirement: "nella settimana (lun–dom) deve esistere almeno un giorno in cui non risulta assegnato alcun turno"
-        // This means workedDays.size should be < 7.
-        // Identify the 7 days of the week explicitly? 
-        // If we found shifts on 7 distinct days, it's a violation.
+        // --- Vincolo 3: Almeno 1 giorno di riposo ---
+        // Se un dipendente lavora in 7 giorni distinti su 7, allora non ha giorno libero.
+        // (workedDays.size >= 7 => violazione)
         if (workedDays.size >= 7) {
             issues.push({
                 type: 'day_off',
@@ -129,5 +149,6 @@ export async function verifyConstraints(weekStartStr) {
         }
     }
 
+    // Ritorna tutte le violazioni trovate
     return issues;
 }

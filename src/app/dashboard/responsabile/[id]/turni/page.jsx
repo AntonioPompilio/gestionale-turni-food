@@ -77,17 +77,19 @@ export default async function Page({ params, searchParams }) {
                                         className={`px-2 py-2 border-r min-w-[140px] ${isToday
                                             ? 'bg-blue-100 border-b-2 border-blue-500 text-blue-800'
                                             : 'bg-gray-100 text-gray-700'
-                                            }`}
+                                            } hover:bg-blue-50 transition-colors cursor-pointer`}
                                     >
-                                        {/* Nome del giorno in italiano (lunedì, martedì, ...) */}
-                                        <div className="font-bold">
-                                            {format(day, 'EEEE', { locale: it })}
-                                        </div>
+                                        <Link href={`/dashboard/responsabile/${id}/turni/${format(day, 'yyyy-MM-dd')}`} className="block h-full w-full">
+                                            {/* Nome del giorno in italiano (lunedì, martedì, ...) */}
+                                            <div className="font-bold">
+                                                {format(day, 'EEEE', { locale: it })}
+                                            </div>
 
-                                        {/* Data (dd/MM/yyyy) */}
-                                        <div className="font-normal">
-                                            {format(day, 'dd/MM/yyyy')}
-                                        </div>
+                                            {/* Data (dd/MM/yyyy) */}
+                                            <div className="font-normal">
+                                                {format(day, 'dd/MM/yyyy')}
+                                            </div>
+                                        </Link>
                                     </th>
                                 );
                             })}
@@ -126,10 +128,42 @@ export default async function Page({ params, searchParams }) {
                                 {/* Celle della settimana: per ogni giorno, trova l'eventuale turno */}
                                 {weekDays.map((day) => {
                                     // Cerca il turno che cade nello stesso giorno della colonna
-                                    // (confronto su data, ignorando l'ora)
                                     const shift = employee.turni.find((t) =>
                                         isSameDay(new Date(t.oraInizio), day)
                                     );
+
+                                    // Cerca se c'è un'assenza approvata che copre questo giorno
+                                    const absence = employee.richiesteAssenza?.find(r => {
+                                        const start = new Date(r.dataInizio);
+                                        const end = new Date(r.dataFine);
+                                        // Normalizza per confronto solo data
+                                        start.setHours(0, 0, 0, 0);
+                                        end.setHours(23, 59, 59, 999);
+                                        // Check se day è dentro [start, end]
+                                        return day >= start && day <= end;
+                                    });
+
+                                    // Se c'è assenza, mostra "FERIE" (o tipo) e rendi read-only (anche se qui visualizziamo stringhe, l'input è in Modifica Turni)
+                                    // Questa pagina è VIEW ONLY, ma coloriamo la cella.
+                                    // Nota: La richiesta parlava di read-only, che solitamente conta nell'edit.
+                                    // Utente ha detto: "i turni per i giorni di ferie assegnati siano readonly"
+                                    // Se questa è la view-only page, l'utente non può editare comunque.
+                                    // Ma probabilmente intendeva nel form di modifica?
+                                    // O intendeva che qui appaia diverso?
+                                    // Assumiamo che voglia vederlo qui. E nel form di edit (che è un altro file) sia bloccato.
+                                    // Wait, il file `page.jsx` che sto editando ha un link "Modifica turni".
+                                    // Quindi questa è la VIEW page.
+                                    // Qui mostreremo che è in Ferie.
+
+                                    if (absence) {
+                                        return (
+                                            <React.Fragment key={`${employee.idUtente}-${day.toISOString()}`}>
+                                                <td colSpan={2} className="px-2 py-2 border-r text-center bg-yellow-100 text-yellow-800 font-semibold text-xs">
+                                                    FERIE
+                                                </td>
+                                            </React.Fragment>
+                                        );
+                                    }
 
                                     // Se esiste il turno, formatta ore di inizio/fine, altrimenti stringa vuota
                                     const startTime = shift ? format(new Date(shift.oraInizio), 'HH:mm') : '';
