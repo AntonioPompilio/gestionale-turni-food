@@ -466,6 +466,8 @@ export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr)
 }
 
 // US16: Pubblicazione turni
+import { verifyConstraints } from './constraints';
+
 export async function publishWeeklyShifts(responsabileId, weekStartStr) {
     const session = await verifySession();
     if (!session || session.role !== 'RESPONSABILE') {
@@ -480,8 +482,16 @@ export async function publishWeeklyShifts(responsabileId, weekStartStr) {
 
         // US14: Verifica Copertura Globale
         const coverageIssues = await verifyGlobalCoverage(weekStartStr);
-        if (coverageIssues.length > 0) {
-            return { status: 'understaffed', issues: coverageIssues };
+
+        // US15: Verifica Vincoli Ore e Riposi
+        const constraintIssues = await verifyConstraints(weekStartStr);
+
+        if (coverageIssues.length > 0 || constraintIssues.length > 0) {
+            return {
+                status: 'validation_failed',
+                coverageIssues,
+                constraintIssues
+            };
         }
 
         // Transaction per consistenza
