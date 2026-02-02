@@ -249,7 +249,7 @@ async function main() {
     log('--- Creazione Turni Settimana 2 Feb - 8 Feb 2026 ---')
 
     // Start specifically on Monday Feb 2 2026
-    const specificMonday = new Date('2026-02-02T00:00:00'); // Lunedì
+    const specificMonday = new Date('2026-02-02'); // Lunedì  (UTC Midnight)
 
     // Recupera dipendenti dal DB
     const dbDipendenti = await prisma.utente.findMany({
@@ -291,7 +291,7 @@ async function main() {
     for (let i = 0; i < 7; i++) {
       const d = new Date(specificMonday);
       d.setDate(d.getDate() + i);
-      d.setHours(0, 0, 0, 0);
+      // d.setHours(0, 0, 0, 0); // REMOVED to keep UTC Midnight alignment with App logic
 
       const sched = await prisma.scheduleGiornaliera.create({
         data: {
