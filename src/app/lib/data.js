@@ -70,3 +70,74 @@ export async function fetchWeeklyShifts(startOfWeek, endOfWeek) {
         throw new Error('Failed to fetch weekly shifts.');
     }
 }
+
+// query per ottenere richieste assenza
+// Helper per ottenere oggi a mezzanotte UTC
+function getTodayUTC() {
+    const now = new Date();
+    // Creiamo una data UTC pura: YYYY-MM-DDT00:00:00.000Z
+    // Metodo sicuro per l'app: stringa ISO data corrente
+    const isoDate = now.toISOString().split('T')[0];
+    return new Date(`${isoDate}T00:00:00.000Z`);
+}
+
+// 1. Richieste FUTURE (da oggi in poi)
+export async function fetchFutureAbsenceRequests(statusFilter) {
+    try {
+        const today = getTodayUTC();
+
+        const whereClause = {
+            dataFine: { gte: today } // Finiscono oggi o dopo
+        };
+
+        if (statusFilter && statusFilter !== 'Tutte') {
+            whereClause.stato = statusFilter;
+        }
+
+        const requests = await prisma.richiestaAssenza.findMany({
+            where: whereClause,
+            include: { utente: true },
+            orderBy: { dataInizio: 'asc' }
+        });
+
+        // Ordinamento Custom per Stato (IN_ATTESA prioritario)
+        const statusOrder = { 'IN_ATTESA': 0, 'APPROVATA': 1, 'RIFIUTATA': 2 };
+
+        requests.sort((a, b) => {
+            const statusA = statusOrder[a.stato] ?? 99;
+            const statusB = statusOrder[b.stato] ?? 99;
+
+            if (statusA !== statusB) {
+                return statusA - statusB;
+            }
+            // A parità di stato, vince la data più vicina (start)
+            return new Date(a.dataInizio) - new Date(b.dataInizio);
+        });
+
+        return requests;
+    } catch (error) {
+        console.error('Database Error (Future Absences):', error);
+        throw new Error('Failed to fetch future absence requests.');
+    }
+}
+
+// 2. Richieste PASSATE (storico)
+export async function fetchPastAbsenceRequests() {
+    try {
+        const today = getTodayUTC();
+
+        const requests = await prisma.richiestaAssenza.findMany({
+            where: {
+                dataFine: { lt: today } // Finite prima di oggi
+            },
+            include: { utente: true },
+            orderBy: { dataFine: 'desc' } // Dalla più recente passata alla più vecchia
+        });
+
+        return requests;
+    } catch (error) {
+        console.error('Database Error (Past Absences):', error);
+        throw new Error('Failed to fetch past absence requests.');
+    }
+}
+

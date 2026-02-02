@@ -27,14 +27,13 @@ export default function NavLinks({ userId }) {
     } else {
         // Default: Links per il responsabile
         links = [
-            { name: 'Turni', href: `/dashboard/responsabile/${userId}/turni` },
-            {
-                name: 'Reparti',
-                href: `/dashboard/responsabile/${userId}/reparti`,
-            },
-            { name: 'Dipendenti', href: `/dashboard/responsabile/${userId}/dipendenti` },
-        ];
+        { name: 'Turni', href: `/dashboard/responsabile/${userId}/turni` },
+        { name: 'Reparti', href: `/dashboard/responsabile/${userId}/reparti` },
+        { name: 'Dipendenti', href: `/dashboard/responsabile/${userId}/dipendenti` },
+        { name: 'Assenze', href: `/dashboard/responsabile/${userId}/assenze` },
+    ];
     }
+  
 
     return (
         <>
