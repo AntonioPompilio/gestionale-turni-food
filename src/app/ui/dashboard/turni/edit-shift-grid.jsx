@@ -138,7 +138,43 @@ export default function EditShiftGrid({ employees, weekDates, responsabileId, we
                                 {dates.map((day) => {
                                     const dateStr = format(day, 'yyyy-MM-dd');
                                     const shift = shifts[employee.idUtente]?.[dateStr] || { start: '', end: '' };
-                                    const isReadOnly = readOnlyDays.has(dateStr);
+
+                                    // 1. Check Global ReadOnly (Past or Published)
+                                    const isGlobalReadOnly = readOnlyDays.has(dateStr);
+
+                                    // 2. Check Absence ReadOnly
+                                    // Verify if this specific employee has an approved absence covering this day
+                                    const absence = employee.richiesteAssenza?.find(r => {
+                                        const start = new Date(r.dataInizio);
+                                        const end = new Date(r.dataFine);
+                                        start.setHours(0, 0, 0, 0); // Normalize
+                                        end.setHours(23, 59, 59, 999);
+
+                                        const checkDay = new Date(day); // day is from dates array
+                                        // checkDay is usually normalized by dates.map logic (from weekDates string)
+                                        // let's ensure comparison works
+                                        return checkDay >= start && checkDay <= end;
+                                    });
+
+                                    const isAbsenceReadOnly = !!absence;
+                                    const isReadOnly = isGlobalReadOnly || isAbsenceReadOnly;
+
+                                    // Se ferie, priorità visiva
+                                    if (isAbsenceReadOnly) {
+                                        return (
+                                            <td key={`${employee.idUtente}-${dateStr}`} className="px-2 py-2 border-r text-center align-middle bg-yellow-50 border-yellow-200">
+                                                <div className="flex flex-col items-center justify-center h-full">
+                                                    <span className="text-xs font-bold text-yellow-700 uppercase tracking-wider">
+                                                        FERIE
+                                                    </span>
+                                                    {/* Hidden inputs to keep state consistent? Or just empty. 
+                                                        If we want to ensure no data is sent, we should probably ensure state is empty or ignored.
+                                                        If we just render text, the user can't change it.
+                                                    */}
+                                                </div>
+                                            </td>
+                                        );
+                                    }
 
                                     return (
                                         <td key={`${employee.idUtente}-${dateStr}`} className={`px-2 py-2 border-r text-center align-top ${isReadOnly ? 'bg-gray-100 bg-opacity-50' : ''}`}>

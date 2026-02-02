@@ -58,10 +58,20 @@ export async function fetchWeeklyShifts(startOfWeek, endOfWeek) {
                         oraInizio: 'asc',
                     },
                     include: {
-                        sottoturni: true, // Potrebbe servire per dettagli extra
-                        schedule: true, // Needed to check status (BOZZA/PUBBLICATA)
+                        sottoturni: true,
+                        schedule: true,
                     }
                 },
+                richiesteAssenza: {
+                    where: {
+                        stato: 'APPROVATA',
+                        // Controllo overlap con la settimana:
+                        // (StartA <= EndB) and (EndA >= StartB)
+                        // Qui: RequestStart <= WeekEnd AND RequestEnd >= WeekStart
+                        dataInizio: { lte: endOfWeek },
+                        dataFine: { gte: startOfWeek }
+                    }
+                }
             },
         });
         return employees;
@@ -160,8 +170,8 @@ export async function fetchDailyShifts(date) {
                 turni: {
                     some: {
                         oraInizio: {
-                            gte: dayStart,
-                            lte: dayEnd
+                            gte: dayStart,//gte = greater than or equal to
+                            lte: dayEnd//lte = less than or equal to
                         }
                     }
                 }
