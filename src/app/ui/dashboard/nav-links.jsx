@@ -23,17 +23,18 @@ export default function NavLinks({ userId }) {
 
             { name: 'Il mio Profilo', href: `/dashboard/dipendente/${userId}/profilo` },
             { name: 'Gestisci Assenze', href: `/dashboard/dipendente/${userId}/richieste` },
+            { name: 'Visualizza Turni', href: `/dashboard/dipendente/${userId}/turni` },
         ];
     } else {
         // Default: Links per il responsabile
         links = [
-        { name: 'Turni', href: `/dashboard/responsabile/${userId}/turni` },
-        { name: 'Reparti', href: `/dashboard/responsabile/${userId}/reparti` },
-        { name: 'Dipendenti', href: `/dashboard/responsabile/${userId}/dipendenti` },
-        { name: 'Assenze', href: `/dashboard/responsabile/${userId}/assenze` },
-    ];
+            { name: 'Turni', href: `/dashboard/responsabile/${userId}/turni` },
+            { name: 'Reparti', href: `/dashboard/responsabile/${userId}/reparti` },
+            { name: 'Dipendenti', href: `/dashboard/responsabile/${userId}/dipendenti` },
+            { name: 'Assenze', href: `/dashboard/responsabile/${userId}/assenze` },
+        ];
     }
-  
+
 
     return (
         <>
