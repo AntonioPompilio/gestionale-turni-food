@@ -245,68 +245,101 @@ async function main() {
     log(`Creati ${staffList.length + 1} utenti totali.`)
 
 
-    // 7. Schedulazione Settimana Specifica (26 Gennaio - 1 Febbraio 2026)
-    log('--- Creazione Turni Settimana 26 Gen - 1 Feb 2026 ---')
+    // 7. Schedulazione Settimana Specifica (2 Febbraio - 8 Febbraio 2026)
+    log('--- Creazione Turni Settimana 2 Feb - 8 Feb 2026 ---')
 
-    // Start specifically on Monday Jan 26 2026
-    const specificMonday = new Date('2026-02-02T00:00:00');
+    // Start specifically on Monday Feb 2 2026
+    const specificMonday = new Date('2026-02-02T00:00:00'); // Lunedì
 
-    // Recupera dipendenti dal DB per avere gli ID corretti
+    // Recupera dipendenti dal DB
     const dbDipendenti = await prisma.utente.findMany({
-      where: { ruolo: 'DIPENDENTE' }
+      where: { ruolo: 'DIPENDENTE' },
+      include: { livelliReparto: true } // Include pref departments
     });
 
-    // Loop per i 7 giorni della settimana
+    // Configurazione Turni per rispettare vincoli:
+    // Vincolo 1: Max 40h (Useremo 5 giorni * 7 ore = 35 ore)
+    // Vincolo 2: Riposo 11h (Useremo turni fissi Mattina o Sera per la settimana -> riposo garantito ~17h)
+    // Vincolo 3: 1 Giorno Riposo (Useremo 2 giorni di riposo a settimana)
+
+    // Definiamo patterns di giorni OFF (0=Lun, 1=Mar, ... 6=Dom)
+    // Pattern bilanciati per garantire copertura nel weekend
+    const offPatterns = [
+      [0, 1], // Off Lun, Mar (Lavora Mer-Dom)
+      [2, 3], // Off Mer, Gio (Lavora Lun, Mar, Ven-Dom)
+      [5, 6]  // Off Sab, Dom (Lavora Lun-Ven)
+    ];
+
+    // Definiamo orari fissi (7 ore di lavoro)
+    // Morning: 07:30 - 14:30
+    // Evening: 14:30 - 21:30
+    // Coprono l'arco 07:30 - 21:30 (14 ore totali di apertura)
+
+    const shifts = []; // Accumulatore per creare tutti i turni alla fine o nel loop
+
+    // Helper per determinare il reparto migliore per il dipendente
+    // Se ha livelli, prende il primo. Altrimenti Random tra i 3 reparti.
+    const getRepartoId = (dip, allReparti) => {
+      if (dip.livelliReparto && dip.livelliReparto.length > 0) {
+        return dip.livelliReparto[0].idReparto;
+      }
+      return allReparti[Math.floor(Math.random() * allReparti.length)].idReparto;
+    };
+
+    // Creiamo le schedule (i "contenitori" dei giorni)
+    const scheduleMap = {}; // dataString -> idSchedule
     for (let i = 0; i < 7; i++) {
-      const currentDate = new Date(specificMonday);
-      currentDate.setDate(specificMonday.getDate() + i);
-      currentDate.setHours(0, 0, 0, 0);
+      const d = new Date(specificMonday);
+      d.setDate(d.getDate() + i);
+      d.setHours(0, 0, 0, 0);
 
-      log(`Generating schedule for ${currentDate.toDateString()}...`);
-
-      // Crea schedula giornaliera
-      const schedule = await prisma.scheduleGiornaliera.create({
+      const sched = await prisma.scheduleGiornaliera.create({
         data: {
-          data: currentDate,
+          data: d,
           stato: 'BOZZA'
         }
       });
+      scheduleMap[i] = sched.idSchedule; // mappa indice giorno (0-6) -> id
+    }
 
-      // Assegna turni per coprire TUTTI i requisiti
-      // Strategia brutale: Tutti lavorano tutto il giorno (o quasi) per garantire copertura
-      // Oppure dividiamo in 2 turni massicci: Mattina (07:30-14:30) e Pomeriggio (14:30-21:30)
+    // Assegnazione turni ai dipendenti
+    for (let i = 0; i < dbDipendenti.length; i++) {
+      const dip = dbDipendenti[i];
 
-      for (let j = 0; j < dbDipendenti.length; j++) {
-        const dipendente = dbDipendenti[j];
+      // Assegna Pattern Riposo (Round Robin)
+      const myOffPattern = offPatterns[i % offPatterns.length];
 
-        // Assegnazione strategica per coprire 07:30 - 21:30
-        // Shift A: 07:30 - 15:30 (8h)
-        // Shift B: 11:30 - 19:30 (8h) -> Copre picco pranzo con A e inizia cena
-        // Shift C: 13:30 - 21:30 (8h) -> Copre picco pranzo (tardi) e cena
+      // Assegna Tipo Turno (Mattina o Sera)
+      // Split 50/50
+      const isMorning = i % 2 === 0;
 
-        let start = new Date(currentDate);
-        let end = new Date(currentDate);
+      // Assegna Reparto Principale
+      const idReparto = getRepartoId(dip, allReparti);
 
-        const remainder = j % 3;
+      // Genera turni per la settimana
+      for (let dayIdx = 0; dayIdx < 7; dayIdx++) {
+        // Se è giorno di riposo, salta
+        if (myOffPattern.includes(dayIdx)) continue;
 
-        if (remainder === 0) {
-          // Shift A
-          start.setHours(7, 30, 0);
-          end.setHours(15, 30, 0);
-        } else if (remainder === 1) {
-          // Shift B
-          start.setHours(11, 30, 0);
-          end.setHours(19, 30, 0);
+        const currentDay = new Date(specificMonday);
+        currentDay.setDate(currentDay.getDate() + dayIdx);
+
+        // Calcola Start/End
+        const start = new Date(currentDay);
+        const end = new Date(currentDay);
+
+        if (isMorning) {
+          start.setHours(7, 30, 0, 0);
+          end.setHours(14, 30, 0, 0);
         } else {
-          // Shift C
-          start.setHours(13, 30, 0);
-          end.setHours(21, 30, 0);
+          start.setHours(14, 30, 0, 0);
+          end.setHours(21, 30, 0, 0);
         }
 
         await prisma.turno.create({
           data: {
-            idSchedule: schedule.idSchedule,
-            idUtente: dipendente.idUtente,
+            idSchedule: scheduleMap[dayIdx],
+            idUtente: dip.idUtente,
             oraInizio: start,
             oraFine: end,
             sottoturni: {
@@ -315,7 +348,7 @@ async function main() {
                   tipo: 'LAVORO',
                   oraInizio: start,
                   oraFine: end,
-                  idReparto: allReparti[j % 3].idReparto
+                  idReparto: idReparto
                 }
               ]
             }
