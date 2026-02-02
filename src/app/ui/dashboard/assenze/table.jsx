@@ -1,5 +1,6 @@
 
 import { format } from 'date-fns';
+import AbsenceActions from './actions';
 
 export default function AbsenceTable({ requests, showActions = true }) {
 
@@ -75,20 +76,7 @@ export default function AbsenceTable({ requests, showActions = true }) {
                                 </td>
                                 {showActions && (
                                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                        <div className="flex justify-end gap-2">
-                                            <button
-                                                disabled
-                                                className="px-3 py-1 bg-green-50 text-green-600 rounded hover:bg-green-100 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-semibold border border-green-200"
-                                            >
-                                                Approva
-                                            </button>
-                                            <button
-                                                disabled
-                                                className="px-3 py-1 bg-red-50 text-red-600 rounded hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-semibold border border-red-200"
-                                            >
-                                                Rifiuta
-                                            </button>
-                                        </div>
+                                        <AbsenceActions id={req.idRichiesta} status={req.stato} />
                                     </td>
                                 )}
                             </tr>
