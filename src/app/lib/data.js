@@ -151,6 +151,76 @@ export async function fetchPastAbsenceRequests() {
     }
 }
 
+// 3. Turni DIPENDENTE (solo PUBBLICATI)
+export async function fetchEmployeePublishedShifts(userId) {
+    try {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0); // include i turni del giorno corrente
+
+        const shifts = await prisma.turno.findMany({
+            where: {
+                idUtente: Number(userId),
+                schedule: {
+                    stato: 'PUBBLICATA'
+                },
+                oraInizio: {
+                    gte: today
+                }
+            },
+            include: {
+                sottoturni: true,
+                schedule: true
+            },
+            orderBy: {
+                oraInizio: 'asc'
+            }
+        });
+        return shifts;
+    } catch (error) {
+        console.error('Database Error (Employee Shifts):', error);
+        throw new Error('Failed to fetch employee shifts.');
+    }
+}
+
+// 4. Schedule Giornaliera COMPLETA (solo se PUBBLICATA)
+export async function fetchDailyPublishedSchedule(dateStr) {
+    try {
+        // Crea il  range per il giorno specifico
+        const startOfDay = new Date(dateStr);
+        startOfDay.setHours(0, 0, 0, 0);
+
+        const endOfDay = new Date(dateStr);
+        endOfDay.setHours(23, 59, 59, 999);
+
+        // Trova il programma per quel giorno che è PUBBLICATA
+        const schedule = await prisma.scheduleGiornaliera.findFirst({
+            where: {
+                data: {
+                    gte: startOfDay,
+                    lte: endOfDay
+                },
+                stato: 'PUBBLICATA'
+            },
+            include: {
+                turni: {
+                    include: {
+                        utente: true,
+                        sottoturni: true
+                    },
+                    orderBy: {
+                        oraInizio: 'asc'
+                    }
+                }
+            }
+        });
+
+        return schedule ? schedule.turni : null; // Return null se i turni non sono stati pubblicati
+    } catch (error) {
+        console.error('Database Error (Daily Schedule):', error);
+        throw new Error('Failed to fetch daily schedule.');
+    }
+}
+
 
 // US13: Visualizzazione Turni Giornalieri
 export async function fetchDailyShifts(date) {
