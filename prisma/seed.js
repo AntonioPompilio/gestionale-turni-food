@@ -357,6 +357,71 @@ async function main() {
       }
     }
 
+    // 8. Richieste Assenza (Past & Future)
+    log('--- Creazione Richieste Assenza ---')
+
+    // Recuperiamo alcuni dipendenti per assegnare le richieste
+    const employeesForAbsence = dbDipendenti.slice(0, 5);
+
+    if (employeesForAbsence.length >= 5) {
+      // 1. Passata (Approvata) - Luigi
+      await prisma.richiestaAssenza.create({
+        data: {
+          idUtente: employeesForAbsence[0].idUtente, // Luigi
+          dataInizio: new Date('2026-01-15T00:00:00.000Z'),
+          dataFine: new Date('2026-01-20T00:00:00.000Z'), // < 2 Feb
+          stato: 'APPROVATA',
+          note: 'Ferie invernali post-capodanno'
+        }
+      });
+
+      // 2. Passata (Rifiutata) - Anna
+      await prisma.richiestaAssenza.create({
+        data: {
+          idUtente: employeesForAbsence[1].idUtente, // Anna
+          dataInizio: new Date('2026-01-25T00:00:00.000Z'),
+          dataFine: new Date('2026-01-28T00:00:00.000Z'), // < 2 Feb
+          stato: 'RIFIUTATA',
+          note: 'mi fanno male le mani'
+        }
+      });
+
+      // 3. Futura (In Attesa) - Marco (Inizia durante la settimana corrente)
+      await prisma.richiestaAssenza.create({
+        data: {
+          idUtente: employeesForAbsence[2].idUtente, // Marco
+          dataInizio: new Date('2026-02-02T00:00:00.000Z'), // Today
+          dataFine: new Date('2026-02-04T00:00:00.000Z'),
+          stato: 'IN_ATTESA',
+          note: 'Permesso studio'
+        }
+      });
+
+      // 4. Futura (In Attesa) - Elisa (Settimana successiva)
+      await prisma.richiestaAssenza.create({
+        data: {
+          idUtente: employeesForAbsence[3].idUtente, // Elisa
+          dataInizio: new Date('2026-02-10T00:00:00.000Z'),
+          dataFine: new Date('2026-02-15T00:00:00.000Z'),
+          stato: 'IN_ATTESA',
+          note: 'Matrimonio sorella'
+        }
+      });
+
+      // 5. Futura (Approvata) - Sara (Fine mese)
+      await prisma.richiestaAssenza.create({
+        data: {
+          idUtente: employeesForAbsence[4].idUtente, // Sara
+          dataInizio: new Date('2026-02-20T00:00:00.000Z'),
+          dataFine: new Date('2026-02-22T00:00:00.000Z'),
+          stato: 'APPROVATA',
+          note: 'Weekend lungo'
+        }
+      });
+
+      log('Create 5 richieste di assenza (2 passate, 3 future/correnti)');
+    }
+
     log('Seeding completato con successo!')
   } catch (err) {
     log('ERRORE NEL SEEDING:');
