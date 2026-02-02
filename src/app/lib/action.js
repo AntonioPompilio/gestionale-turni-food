@@ -556,3 +556,29 @@ export async function publishWeeklyShifts(responsabileId, weekStartStr) {
         return { message: 'Errore durante la pubblicazione dei turni.' };
     }
 }
+
+// US18: Gestione Richieste Assenza (Approva/Rifiuta/Attesa)
+export async function updateAbsenceRequestStatus(requestId, newStatus) {
+    const session = await verifySession();
+    if (!session || session.role !== 'RESPONSABILE') {
+        return { message: 'Accesso negato.' };
+    }
+
+    const allowedStatuses = ['APPROVATA', 'RIFIUTATA', 'IN_ATTESA'];
+    if (!allowedStatuses.includes(newStatus)) {
+        return { message: 'Stato non valido.' };
+    }
+
+    try {
+        await prisma.richiestaAssenza.update({
+            where: { idRichiesta: requestId },
+            data: { stato: newStatus }
+        });
+    } catch (error) {
+        console.error('Update Absence Status Error:', error);
+        return { message: 'Errore durante l\'aggiornamento dello stato.' };
+    }
+
+    revalidatePath(`/dashboard/responsabile/${session.userId}/assenze`);
+    return { success: true, message: 'Stato aggiornato con successo.' };
+}
