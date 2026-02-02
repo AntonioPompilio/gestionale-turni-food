@@ -1,8 +1,7 @@
 import { getEmployeeProfile } from '@/app/lib/data';
 import { verifySession } from '@/app/lib/session';
 import { redirect } from 'next/navigation';
-import Link from 'next/link';
-import { UserCircleIcon, BriefcaseIcon, StarIcon, ArrowLeftIcon } from '@heroicons/react/24/outline';
+import { UserCircleIcon, BriefcaseIcon, StarIcon } from '@heroicons/react/24/outline';
 
 // Pagina Profilo Dipendente
 export default async function ProfilePage({ params }) {
@@ -27,13 +26,7 @@ export default async function ProfilePage({ params }) {
     return (
         <main className="min-h-screen bg-gray-50 p-6 md:p-12">
             <div className="max-w-4xl mx-auto space-y-6">
-                <Link
-                    href={`/dashboard/dipendente/${session.userId}`}
-                    className="flex items-center text-gray-500 hover:text-blue-600 transition-colors w-fit"
-                >
-                    <ArrowLeftIcon className="w-5 h-5 mr-2" />
-                    Torna alla Dashboard
-                </Link>
+
 
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
                     {/* INTESTAZIONE BLU: Banner visivo "ufficiale" con Nome e Ruolo */}

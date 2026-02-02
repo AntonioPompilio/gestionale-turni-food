@@ -49,3 +49,6 @@ prisma/*.db-journal
 
 #file md
 *.md
+
+#seed
+seed_debug_log.txt
