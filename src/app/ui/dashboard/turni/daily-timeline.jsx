@@ -87,7 +87,7 @@ export default function DailyTimeline({ date, employees }) {
     // ---------------------------------------------------------------------
     const getBlockLabel = (subshift) => {
         if (subshift.tipo === 'PAUSA') return 'Pausa';
-        return subshift.attivita?.nome || '';
+        return subshift.note || subshift.reparto?.nome || '';
     };
 
     return (
