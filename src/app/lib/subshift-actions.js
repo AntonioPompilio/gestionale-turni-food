@@ -25,47 +25,40 @@ export async function saveSubShift(prevState, formData) {
     try {
         // 2) Lettura dati dal form
         const idTurno = parseInt(formData.get('idTurno'));
+        // Se stiamo modificando un sottoturno esistente, abbiamo un idSottoturno (NON usato in questa logica di overwrite, ma teniamo traccia)
+        // La logica di "overwrite" implica che se seleziono un intervallo, quello vince sugli altri.
+
         const tipo = formData.get('tipo'); // "LAVORO" oppure "PAUSA"
-        const oraInizioStr = formData.get('oraInizio'); // stringa data/ora (tipicamente ISO)
-        const oraFineStr = formData.get('oraFine');     // stringa data/ora (tipicamente ISO)
+        const oraInizioStr = formData.get('oraInizio');
+        const oraFineStr = formData.get('oraFine');
         const note = formData.get('note');
 
-        // idReparto è opzionale perche' non tutti i turni hanno un reparto associato
         const idRepartoStr = formData.get('idReparto');
         const idReparto = idRepartoStr ? parseInt(idRepartoStr) : null;
 
-        // Attivita opzionale (commentato: da implementare se serve)
-        // const idAttivita = ...
-
-        // 3) Validazione base: campi obbligatori
+        // 3) Validazione base
         if (!idTurno || !tipo || !oraInizioStr || !oraFineStr) {
             return { message: 'Dati mancanti.', success: false };
         }
 
-        // Converte le stringhe in Date
         const start = new Date(oraInizioStr);
         const end = new Date(oraFineStr);
 
-        // Controllo: start deve essere < end
         if (start >= end) {
-            return {
-                message: 'L\'ora di inizio deve essere precedente all\'ora di fine.',
-                success: false
-            };
+            return { message: 'L\'ora di inizio deve essere precedente all\'ora di fine.', success: false };
         }
 
-        // 4) Validation 1: il sottoturno deve stare dentro il turno principale
-        // Recupera il turno e tutti i sottoturni già presenti (servono per controllare sovrapposizioni)
+        // 4) Verifiche sul turno principale (il contenitore)
         const turno = await prisma.turno.findUnique({
             where: { idTurno },
             include: { sottoturni: true }
         });
 
         if (!turno) {
-            return { message: 'Turno pass non trovato.', success: false };
+            return { message: 'Turno padre non trovato.', success: false };
         }
 
-        // Se il sottoturno esce fuori dall'intervallo del turno principale, blocca
+        // Il nuovo sottoturno deve stare dentro il turno padre
         if (start < new Date(turno.oraInizio) || end > new Date(turno.oraFine)) {
             return {
                 message: 'Il sottoturno deve essere all\'interno dell\'orario del turno principale.',
@@ -73,44 +66,85 @@ export async function saveSubShift(prevState, formData) {
             };
         }
 
-        // 5) Validation 2: no sovrapposizioni con altri sottoturni dello stesso turno
-        // Se stai modificando un sottoturno esistente, lo escludi dal check.
-        const idSottoturnoStr = formData.get('idSottoturno');
-        const idSottoturno = idSottoturnoStr ? parseInt(idSottoturnoStr) : null;
+        // 5) GESTIONE SOVRAPPOSIZIONI (OVERLAP RESOLUTION)
+        // Invece di bloccare, adattiamo i sottoturni esistenti.
 
-        const overlaps = turno.sottoturni.some(sub => {
-            // Se stiamo editando e questo è proprio il sottoturno che stiamo modificando,
-            // non lo consideriamo nella verifica delle sovrapposizioni.
-            if (idSottoturno && sub.idSottoturno === idSottoturno) return false;
+        // Eseguiamo tutto in una transazione per atomicità
+        await prisma.$transaction(async (tx) => {
 
-            const s = new Date(sub.oraInizio);
-            const e = new Date(sub.oraFine);
+            // Ciclo su tutti i sottoturni esistenti per vedere se si sovrappongono al NUOVO range [start, end]
+            for (const sub of turno.sottoturni) {
+                const subStart = new Date(sub.oraInizio);
+                const subEnd = new Date(sub.oraFine);
 
-            // Overlap standard: (A.start < B.end) && (A.end > B.start)
-            return (start < e && end > s);
-        });
+                // Controllo se c'è sovrapposizione
+                // Condizione overload: (subStart < end) && (subEnd > start)
+                if (subStart < end && subEnd > start) {
 
-        if (overlaps) {
-            return { message: 'Sovrapposizione con un altro sottoturno esistente.', success: false };
-        }
+                    // Caso A: Il sottoturno esistente è COMPLETAMENTE DENTRO il nuovo intervallo
+                    // vecchio: |---|
+                    // nuovo: |-------|
+                    // Azione: CANCELLA il vecchio
+                    if (subStart >= start && subEnd <= end) {
+                        await tx.sottoturno.delete({
+                            where: { idSottoturno: sub.idSottoturno }
+                        });
+                    }
 
-        // 6) Se idSottoturno esiste -> UPDATE, altrimenti -> CREATE
-        if (idSottoturno) {
-            // Update sottoturno esistente
-            await prisma.sottoturno.update({
-                where: { idSottoturno },
-                data: {
-                    tipo,
-                    oraInizio: start,
-                    oraFine: end,
-                    note,
-                    idReparto,
-                    // idAttivita
+                    // Caso B: Sovrapposizione a SINISTRA (la fine del vecchio entra nell'inizio del nuovo)
+                    // vecchio: |-------|
+                    // nuovo:       |-------|
+                    // Azione: ACCORCIA la fine del vecchio
+                    else if (subStart < start && subEnd > start && subEnd <= end) {
+                        await tx.sottoturno.update({
+                            where: { idSottoturno: sub.idSottoturno },
+                            data: { oraFine: start }
+                        });
+                    }
+
+                    // Caso C: Sovrapposizione a DESTRA (l'inizio del vecchio entra nella fine del nuovo)
+                    // vecchio:       |-------|
+                    // nuovo: |-------|
+                    // Azione: ACCORCIA l'inizio del vecchio
+                    else if (subStart >= start && subStart < end && subEnd > end) {
+                        await tx.sottoturno.update({
+                            where: { idSottoturno: sub.idSottoturno },
+                            data: { oraInizio: end }
+                        });
+                    }
+
+                    // Caso D: SPLIT (il nuovo intervallo è DENTRO il vecchio, spezzandolo in due)
+                    // vecchio: |---------------|
+                    // nuovo:       |-------|
+                    // Azione: 
+                    // 1. Accorcia il vecchio fin dove inizia il nuovo (diventa parte sinistra)
+                    // 2. Crea un nuovo pezzo per la parte destra rimanente
+                    else if (subStart < start && subEnd > end) {
+                        // 1. Modifica esistente (parte sinistra) -> fine = start
+                        await tx.sottoturno.update({
+                            where: { idSottoturno: sub.idSottoturno },
+                            data: { oraFine: start }
+                        });
+
+                        // 2. Crea nuovo sottoturno (parte destra) -> inizio = end, fine = vecchio fine
+                        // Copia le stesse proprietà del turno originale
+                        await tx.sottoturno.create({
+                            data: {
+                                idTurno: sub.idTurno,
+                                tipo: sub.tipo,
+                                oraInizio: end,
+                                oraFine: subEnd, // la fine originale
+                                note: sub.note,
+                                idReparto: sub.idReparto,
+                                // idAttivita: sub.idAttivita
+                            }
+                        });
+                    }
                 }
-            });
-        } else {
-            // Create nuovo sottoturno
-            await prisma.sottoturno.create({
+            }
+
+            // 6) Creazione del NUOVO sottoturno (quello che vince su tutti)
+            await tx.sottoturno.create({
                 data: {
                     idTurno,
                     tipo,
@@ -121,12 +155,12 @@ export async function saveSubShift(prevState, formData) {
                     // idAttivita
                 }
             });
-        }
+        });
 
-        // 7) Revalida la pagina: serve a “refreshare” i dati della route dopo la mutation
+        // 7) Revalida
         revalidatePath(`/dashboard/responsabile/${session.userId}/turni`);
 
-        return { message: 'Sottoturno salvato con successo.', success: true };
+        return { message: 'Sottoturno salvato con sovrascrittura.', success: true };
 
     } catch (error) {
         console.error('Save SubShift Error:', error);
