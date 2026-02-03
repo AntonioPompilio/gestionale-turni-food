@@ -69,18 +69,18 @@ export default function DailyTimeline({ date, employees }) {
     };
 
     return (
-        <div className="w-full bg-white rounded-lg shadow border border-gray-200 overflow-hidden">
-            <div className="overflow-x-auto">
+        <div className="w-full bg-white rounded-lg shadow border border-gray-200">
+            <div>
                 <table className="w-full border-collapse">
-                    <thead>
+                    <thead className="bg-gray-50">
                         <tr>
                             {/* Sticky Name Column */}
-                            <th className="sticky left-0 z-20 bg-gray-100 border-b border-r border-gray-300 px-4 py-2 min-w-[200px] text-left text-sm font-semibold text-gray-700">
+                            <th className="sticky left-0 top-0 z-30 bg-gray-100 border-b border-r border-gray-300 px-4 py-2 min-w-[200px] text-left text-sm font-semibold text-gray-700">
                                 Nome
                             </th>
                             {/* Slots Header */}
                             {slots.slice(0, -1).map((slot, index) => (
-                                <th key={index} className="bg-gray-50 border-b border-r border-gray-200 px-1 py-2 min-w-[60px] text-xs text-gray-500 font-medium">
+                                <th key={index} className="sticky top-0 z-20 bg-gray-50 border-b border-r border-gray-200 px-1 py-2 min-w-[60px] text-xs text-gray-500 font-medium">
                                     {format(slot, 'HH:mm')}
                                 </th>
                             ))}

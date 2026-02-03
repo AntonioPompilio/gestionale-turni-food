@@ -55,13 +55,13 @@ export default async function Page({ params, searchParams }) {
             </div>
 
             {/* Wrapper con scroll orizzontale nel caso la tabella sia larga */}
-            <div className="overflow-x-auto shadow-md rounded-lg">
+            <div className="shadow-md rounded-lg">
                 <table className="w-full text-sm text-left rtl:text-right text-gray-500">
                     <thead className="text-xs text-center uppercase border-b bg-gray-50">
                         {/* HEADER 1: Nome + giorni della settimana (ognuno occupa 2 colonne: In/Out) */}
                         <tr>
                             {/* Prima colonna fissa (sticky) con il label "Name" */}
-                            <th className="px-4 py-3 border-r bg-gray-100 min-w-[200px] sticky left-0 z-10">
+                            <th className="px-4 py-3 border-r bg-gray-100 min-w-[200px] sticky left-0 top-0 z-30">
                                 Name
                             </th>
 
@@ -74,7 +74,7 @@ export default async function Page({ params, searchParams }) {
                                     <th
                                         key={day.toISOString()}
                                         colSpan={2} // ogni giorno ha due colonne: In e Out
-                                        className={`px-2 py-2 border-r min-w-[140px] ${isToday
+                                        className={`px-2 py-2 border-r min-w-[140px] sticky top-0 z-20 ${isToday
                                             ? 'bg-blue-100 border-b-2 border-blue-500 text-blue-800'
                                             : 'bg-gray-100 text-gray-700'
                                             } hover:bg-blue-50 transition-colors cursor-pointer`}
