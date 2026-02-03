@@ -36,7 +36,14 @@ export default async function Page({ params }) {
                         Turni di {format(dateObj, 'EEEE d MMMM yyyy', { locale: it })}
                     </h1>
                 </div>
-                {/* Placeholder per eventuali azioni future (es. Stampa PDF) */}
+                <div className="flex gap-2">
+                    <Link
+                        href={`/dashboard/responsabile/${id}/turni/${date}/modifica`}
+                        className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded shadow-sm transition-colors text-sm"
+                    >
+                        Modifica Sottoturni
+                    </Link>
+                </div>
             </div>
 
             <DailyTimeline date={date} employees={employees} />
