@@ -202,6 +202,7 @@ async function main() {
       { n: 'Giulia', c: 'Neri', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 4 }] },
       { n: 'Fabio', c: 'Rizzi', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 3 }] },
       { n: 'Monica', c: 'Galli', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 5 }] },
+      { n: 'Alessandro', c: 'Zanoli', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 5 }] },
 
       // RISTORANTE STAFF (Chefs)
       { n: 'Giacomo', c: 'Ferrari', q: [qChef.idQualifica], l: [{ id: ristorante.idReparto, lvl: 5 }] },
