@@ -130,19 +130,6 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
             return;
         }
 
-        // Controllo: non deve sovrapporsi ad altri sottoturni
-        const hasOverlap = shift.sottoturni.some(sub => {
-            const s = new Date(sub.oraInizio);
-            const e = new Date(sub.oraFine);
-            return (actualStart < e && effectiveEnd > s);
-        });
-
-        if (hasOverlap) {
-            setErrorMsg('Sovrapposizione con sottoturni esistenti.');
-            setSelection(null);
-            return;
-        }
-
         // Se tutto ok, salva selezione completa e apre modale
         setSelection({
             empId,
@@ -396,15 +383,27 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
                                                 return (
                                                     <div
                                                         key={sub.idSottoturno}
-                                                        className={`absolute top-2 bottom-2 rounded-sm text-xs flex items-center justify-center overflow-hidden truncate px-1 shadow-sm ${getBlockColor(sub)} cursor-pointer hover:opacity-90 z-20`}
+                                                        className={`absolute top-2 bottom-2 rounded-sm text-xs flex items-center justify-between overflow-hidden px-1 shadow-sm ${getBlockColor(sub)} z-20 pointer-events-none group`}
                                                         style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                                                        title="Clicca per eliminare"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation(); // evita di triggerare click sugli slot sotto
-                                                            handleDelete(sub.idSottoturno);
-                                                        }}
+                                                        title="Sottoturno"
                                                     >
-                                                        {sub.tipo === 'PAUSA' ? 'pausa' : (sub.note || sub.reparto?.nome)}
+                                                        <span className="truncate flex-1">
+                                                            {sub.tipo === 'PAUSA' ? 'pausa' : (sub.note || sub.reparto?.nome)}
+                                                        </span>
+
+                                                        {/* Delete button - visibile sempre o on hover, ma deve essere cliccabile (pointer-events-auto) */}
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                handleDelete(sub.idSottoturno);
+                                                            }}
+                                                            className="ml-1 text-white hover:text-red-200 pointer-events-auto opacity-0 group-hover:opacity-100 transition-opacity"
+                                                            title="Elimina"
+                                                        >
+                                                            <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                                            </svg>
+                                                        </button>
                                                     </div>
                                                 );
                                             })
