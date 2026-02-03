@@ -1,12 +1,24 @@
+// Funzioni "data fetcher" per interrogare il database
 import { fetchEmployeePublishedShifts, fetchDailyPublishedSchedule } from '@/app/lib/data';
+// Funzione per controllare se l'utente è loggato e chi è
 import { verifySession } from '@/app/lib/session';
+// Funzione per reindirizzare l'utente
 import { redirect } from 'next/navigation';
 
+// Componente principale della pagina
+// params contiene i parametri dinamici della route, in questo caso l'id del dipendente
+// searchParams contiene i parametri dinamici della query string, in questo caso la data selezionata
 export default async function Page({ params, searchParams }) {
     // 1. Verifica sessione e permessi
     const session = await verifySession();
     const { id } = await params;
 
+    // Se l'utente non è loggato, reindirizza alla pagina di login
+    if (!session) {
+        redirect('/login');
+    }
+
+    // Se l'utente non è autorizzato, reindirizza alla pagina di login
     if (Number(session.userId) !== Number(id)) {
         redirect(`/dashboard/dipendente/${session.userId}/turni`);
     }
@@ -17,10 +29,11 @@ export default async function Page({ params, searchParams }) {
     // 3. Recupera il programma giornaliero
     // gestisce la selezione della data tramite searchParams
     const sp = await searchParams;
-    const selectedDate = sp?.date || new Date().toISOString().split('T')[0];
-
     // Assicura che la data sia valida, altrimenti torna al giorno corrente
     // (Una semplice implementazione, passando la stringa alla funzione dati che costruisce la data)
+    const selectedDate = sp?.date || new Date().toISOString().split('T')[0];
+
+    // Recupera il programma giornaliero
     const dailySchedule = await fetchDailyPublishedSchedule(selectedDate);
 
     return (
@@ -30,11 +43,13 @@ export default async function Page({ params, searchParams }) {
             <section>
                 <h2 className="text-2xl font-bold text-gray-800 mb-6 border-b pb-2">I Miei Turni</h2>
 
+                {/* Se non ci sono turni, mostra un messaggio */}
                 {myShifts.length === 0 ? (
                     <div className="bg-gray-50 p-6 rounded-lg border border-gray-200 text-gray-500">
                         Non hai turni futuri pubblicati al momento.
                     </div>
                 ) : (
+                    // Se ci sono turni, mostra una griglia di turni
                     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                         {myShifts.map((shift) => {
                             const dateObj = new Date(shift.oraInizio);
@@ -53,14 +68,23 @@ export default async function Page({ params, searchParams }) {
                                     {shift.sottoturni && shift.sottoturni.length > 0 && (
                                         <div className="mt-4 pt-3 border-t border-gray-100 text-sm">
                                             <p className="font-medium text-gray-600 mb-2">Attività:</p>
-                                            <ul className="space-y-1">
+                                            <ul className="space-y-2">
                                                 {shift.sottoturni.map(st => (
-                                                    <li key={st.idSottoturno} className="text-gray-600 flex justify-between">
-                                                        <span>{st.tipo}</span>
-                                                        <span className="text-gray-400">
-                                                            {new Date(st.oraInizio).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} -
-                                                            {new Date(st.oraFine).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
-                                                        </span>
+                                                    <li key={st.idSottoturno} className="text-gray-600">
+                                                        <div className="flex justify-between items-start gap-2">
+                                                            <div className="flex gap-2 items-center flex-wrap">
+                                                                <span className="font-medium">{st.tipo}</span>
+                                                                {st.reparto && (
+                                                                    <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded font-medium">
+                                                                        {st.reparto.nome}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            <span className="text-gray-400 text-xs whitespace-nowrap">
+                                                                {new Date(st.oraInizio).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} -
+                                                                {new Date(st.oraFine).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
+                                                            </span>
+                                                        </div>
                                                     </li>
                                                 ))}
                                             </ul>
@@ -112,7 +136,7 @@ export default async function Page({ params, searchParams }) {
                                     <tr>
                                         <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Dipendente</th>
                                         <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Orario</th>
-
+                                        <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Dettagli</th>
                                     </tr>
                                 </thead>
                                 <tbody className="bg-white divide-y divide-gray-200">
@@ -127,7 +151,27 @@ export default async function Page({ params, searchParams }) {
                                                     {new Date(shift.oraInizio).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} - {new Date(shift.oraFine).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
                                                 </div>
                                             </td>
-
+                                            <td className="px-6 py-4">
+                                                {shift.sottoturni && shift.sottoturni.length > 0 ? (
+                                                    <div className="space-y-1">
+                                                        {shift.sottoturni.map(st => (
+                                                            <div key={st.idSottoturno} className="text-xs text-gray-600 flex gap-2 items-center">
+                                                                <span className="font-medium bg-gray-100 px-1 rounded">{st.tipo}</span>
+                                                                {st.reparto && (
+                                                                    <span className="bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-medium">
+                                                                        {st.reparto.nome}
+                                                                    </span>
+                                                                )}
+                                                                <span className="text-gray-400">
+                                                                    {new Date(st.oraInizio).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}-{new Date(st.oraFine).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
+                                                                </span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-xs text-gray-400 italic">Nessun dettaglio</span>
+                                                )}
+                                            </td>
                                         </tr>
                                     ))}
                                 </tbody>

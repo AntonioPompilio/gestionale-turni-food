@@ -168,7 +168,11 @@ export async function fetchEmployeePublishedShifts(userId) {
                 }
             },
             include: {
-                sottoturni: true,
+                sottoturni: {
+                    include: {
+                        reparto: true
+                    }
+                },
                 schedule: true
             },
             orderBy: {
@@ -205,7 +209,11 @@ export async function fetchDailyPublishedSchedule(dateStr) {
                 turni: {
                     include: {
                         utente: true,
-                        sottoturni: true
+                        sottoturni: {
+                            include: {
+                                reparto: true
+                            }
+                        }
                     },
                     orderBy: {
                         oraInizio: 'asc'
