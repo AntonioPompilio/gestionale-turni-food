@@ -94,6 +94,7 @@ export async function verifyConstraints(weekStartStr) {
 
         // --- Vincolo 1: Max 40 ore settimanali ---
         // Somma la durata di tutti i turni in millisecondi
+        const MAX_WEEKLY_HOURS = 40;
         let totalMs = 0;
         shifts.forEach(s => {
             totalMs += (s.end - s.start);
@@ -103,11 +104,11 @@ export async function verifyConstraints(weekStartStr) {
         const totalHours = totalMs / (1000 * 60 * 60);
 
         // Se supera 40 ore, segnala violazione
-        if (totalHours > 40) {
+        if (totalHours > MAX_WEEKLY_HOURS) {
             issues.push({
                 type: 'max_hours',
                 employeeName: fullName,
-                message: `Supera le 40 ore settimanali`,
+                message: `Supera le ${MAX_WEEKLY_HOURS} ore settimanali`,
                 value: `${totalHours.toFixed(1)} ore`
             });
         }

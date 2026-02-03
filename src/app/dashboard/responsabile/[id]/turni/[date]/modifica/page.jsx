@@ -1,7 +1,7 @@
 import { fetchDailyShifts, fetchDepartments } from '@/app/lib/data';
 import { verifySession } from '@/app/lib/session';
 import EditSubShiftTimeline from '@/app/ui/dashboard/turni/edit-sub-shift-timeline';
-import { notFound /*, redirect */ } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
