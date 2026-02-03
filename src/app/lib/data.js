@@ -279,3 +279,17 @@ export async function fetchDailyShifts(date) {
         throw new Error('Failed to fetch daily shifts.');
     }
 }
+
+// per mostrare i reparti nel dropdown del sottoturno, per quando si imposta un sottoturno e lo si vuole assegnare a un reparto
+export async function fetchDepartments() {
+    try {
+        const departments = await prisma.reparto.findMany({
+            where: { stato: 'ATTIVO' },
+            orderBy: { nome: 'asc' }
+        });
+        return departments;
+    } catch (error) {
+        console.error('Database Error (Departments):', error);
+        throw new Error('Failed to fetch departments.');
+    }
+}
