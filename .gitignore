@@ -46,7 +46,7 @@ next-env.d.ts
 # Prisma DB
 prisma/*.db
 prisma/*.db-journal
-
+prisma/seed.js
 #file md
 *.md
 

@@ -19,7 +19,7 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
             return { startHour: 8, endHour: 20, slots: [] };
         }
 
-        // Scorre tutti i turni per trovare l'ora più precoce e più tardiva
+        // Scorre tutti i turni per trovare l'ora di inizio e fine turno
         initialEmployees.forEach(emp => {
             emp.turni.forEach(t => {
                 const s = new Date(t.oraInizio);
@@ -33,7 +33,7 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
             });
         });
 
-        // Converte min/max minuti in ore intere (inizio arrotondato giù, fine arrotondata su)
+        // Converte min/max minuti in ore intere (inizio arrotondato per difetto, fine arrotondata per eccesso)
         let startH = Math.floor(minTime / 60);
         let endH = Math.ceil(maxTime / 60);
 
@@ -365,8 +365,8 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
                                                     <div
                                                         key={i}
                                                         className={`flex-1 border-r border-gray-100 h-full transition-colors ${!isClickable
-                                                                ? 'bg-gray-100 bg-opacity-50 cursor-not-allowed'
-                                                                : 'cursor-crosshair hover:bg-blue-50 hover:bg-opacity-50'
+                                                            ? 'bg-gray-100 bg-opacity-50 cursor-not-allowed'
+                                                            : 'cursor-crosshair hover:bg-blue-50 hover:bg-opacity-50'
                                                             } ${isSelected ? '!bg-blue-300 !bg-opacity-50' : ''}`}
                                                         onClick={() =>
                                                             isClickable && handleSlotClick(emp.idUtente, slot, shift.idTurno)
@@ -404,7 +404,7 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
                                                             handleDelete(sub.idSottoturno);
                                                         }}
                                                     >
-                                                        {sub.tipo === 'PAUSA' ? 'Pausa' : sub.reparto?.nome}
+                                                        {sub.tipo === 'PAUSA' ? 'pausa' : (sub.note || sub.reparto?.nome)}
                                                     </div>
                                                 );
                                             })
