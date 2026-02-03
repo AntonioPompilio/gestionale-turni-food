@@ -235,12 +235,12 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
                 </div>
             )}
 
-            <div className="bg-white rounded-lg shadow border border-gray-200 overflow-x-auto">
+            <div className="w-full bg-white rounded-lg shadow border border-gray-200">
                 <table className="w-full border-collapse">
                     <thead className="bg-gray-50">
                         <tr>
                             {/* colonna dipendente sticky */}
-                            <th className="sticky left-0 top-0 z-30 bg-gray-100 border-b border-r border-gray-300 px-4 py-2 min-w-[200px] text-left text-sm font-semibold text-gray-700">
+                            <th className="sticky left-0 top-0 z-50 bg-gray-100 border-b border-r border-gray-300 px-4 py-2 min-w-[200px] text-left text-sm font-semibold text-gray-700">
                                 Dipendente
                             </th>
 
@@ -248,7 +248,7 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
                             {slots.map((slot, index) => (
                                 <th
                                     key={index}
-                                    className="sticky top-0 z-20 bg-gray-50 border-b border-r border-gray-200 px-1 py-2 min-w-[40px] text-xs text-gray-500 font-medium"
+                                    className="sticky top-0 z-40 bg-gray-50 border-b border-r border-gray-200 px-1 py-2 min-w-[40px] text-xs text-gray-500 font-medium"
                                 >
                                     {format(slot, 'HH:mm')}
                                 </th>
@@ -260,7 +260,7 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
                         {initialEmployees.map(emp => (
                             <tr key={emp.idUtente} className="hover:bg-gray-50">
                                 {/* nome dipendente sticky */}
-                                <td className="sticky left-0 z-10 bg-white border-b border-r border-gray-300 px-4 py-3 font-medium text-gray-900 text-sm whitespace-nowrap">
+                                <td className="sticky left-0 z-30 bg-white border-b border-r border-gray-300 px-4 py-3 font-medium text-gray-900 text-sm whitespace-nowrap">
                                     {emp.cognome} {emp.nome}
                                 </td>
 
