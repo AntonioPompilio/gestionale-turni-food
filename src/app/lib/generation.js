@@ -600,12 +600,6 @@ async function saveWeeklySchedule(data, weekStart) {
         // 1. Upsert Schedule
         const schedule = await prisma.scheduleGiornaliera.upsert({
             where: {
-                // We don't have a unique composite on data yet? 
-                // Schema says: idSchedule @id. No unique on data?
-                // Wait, logic in project usually relies on finding by data range.
-                // Let's assume we findFirst by data.
-                // NOTE: Schema doesn't enforce Unique Data. UPSERT needs unique field.
-                // We must use findFirst then create/update.
                 idSchedule: -1 // Hack if we can't use where
             },
             update: {},
@@ -614,7 +608,6 @@ async function saveWeeklySchedule(data, weekStart) {
                 stato: 'BOZZA'
             }
         }).catch(async () => {
-            // Fallback: manual check
             return null;
         });
 
@@ -628,33 +621,30 @@ async function saveWeeklySchedule(data, weekStart) {
             });
         }
 
-        // 2. Clear Shifts (BOZZA only? requirement says clear draft)
-        // If Schedule is PUBBLICATA, we should probably NOT overwrite?
-        // Constraint: "Al termine, la settimana generata viene visualizzata in stato BOZZA."
-        // We assume we are generating a draft.
-        if (sched.stato !== 'PUBBLICATA') {
-            await prisma.turno.deleteMany({
-                where: { idSchedule: sched.idSchedule }
+        // 2. Controllo Stato: Se PUBBLICATA, saltiamo la generazione per questo giorno (Preserve)
+        if (sched.stato === 'PUBBLICATA') {
+            continue;
+        }
+
+        // 3. Clear Shifts (Svuota precedenti se BOZZA)
+        const turnsToDelete = await prisma.turno.findMany({
+            where: { idSchedule: sched.idSchedule },
+            select: { idTurno: true }
+        });
+
+        if (turnsToDelete.length > 0) {
+            const turnIds = turnsToDelete.map(t => t.idTurno);
+            // Delete subshifts first (FK constraint)
+            await prisma.sottoturno.deleteMany({
+                where: { idTurno: { in: turnIds } }
             });
-        } else {
-            // If published, we can't overwrite? 
-            // The requirements say "Output: Turni in stato BOZZA". 
-            // If schedule is published, maybe we cannot add draft shifts to it easily if structure forbids mixing?
-            // "stato" is on Schedule, not Turno?
-            // Schema: ScheduleGiornaliera has `stato`. Turno does not have `stato`.
-            // CRITICAL: If Schedule is published, we CANNOT generate a draft for it unless we revert schedule status or forbid.
-            // For US8, let's assume valid case is Schedule is not published or we flip it to Bozza?
-            // Let's flip to BOZZA to be safe as per "Output... stato BOZZA".
-            await prisma.scheduleGiornaliera.update({
-                where: { idSchedule: sched.idSchedule },
-                data: { stato: 'BOZZA' }
-            });
+            // Then delete shifts
             await prisma.turno.deleteMany({
                 where: { idSchedule: sched.idSchedule }
             });
         }
 
-        // 3. Create Shifts
+        // 4. Create Shifts
         const dailyShifts = shifts.filter(s => s.dayIndex === i);
         for (const s of dailyShifts) {
             await prisma.turno.create({
@@ -670,7 +660,6 @@ async function saveWeeklySchedule(data, weekStart) {
                             oraFine: sub.oraFine,
                             idReparto: sub.idReparto,
                             note: sub.note,
-                            // idAttivita ? Optional, we don't infer it here yet except implicit
                         }))
                     }
                 }
