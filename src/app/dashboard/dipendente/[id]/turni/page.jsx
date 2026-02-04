@@ -5,7 +5,9 @@ import { verifySession } from '@/app/lib/session';
 // Funzione per reindirizzare l'utente
 import { redirect } from 'next/navigation';
 
-// Componente principale della pagina
+// Componente principale della pagina(export default avvisa Js che questo è il componente principale)
+// async indica che la funzione è asincrona e può utilizzare await
+// function Page({ params, searchParams }) { ... } definisce la funzione Page che riceve i parametri params e searchParams
 // params contiene i parametri dinamici della route, in questo caso l'id del dipendente
 // searchParams contiene i parametri dinamici della query string, in questo caso la data selezionata
 export default async function Page({ params, searchParams }) {
@@ -51,24 +53,37 @@ export default async function Page({ params, searchParams }) {
                 ) : (
                     // Se ci sono turni, mostra una griglia di turni
                     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                        {/*  Cicliamo sull'array degli spostamenti/turni */}
                         {myShifts.map((shift) => {
+                            //  Trasformiamo la stringa della data in un oggetto Date di JavaScript
+                            // Fondamentale per poter usare i metodi di formattazione successivi.
                             const dateObj = new Date(shift.oraInizio);
+                            //  Estraiamo l'ora di inizio in formato italiano (HH:mm)
+                            // Es: "14:30" invece di "2024-05-20T14:30:00Z"
                             const startTime = dateObj.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+                            // Facciamo lo stesso per l'ora di fine
                             const endTime = new Date(shift.oraFine).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+                            // Ora creiamo una stringa leggibile per la data completa
                             const dateString = dateObj.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
 
                             return (
+                                // key è fondamentale per React per identificare ogni elemento in modo univoco
+                                //tramite esso riesce a capire quali elementi sono cambiati, aggiunti o rimossi
+                                //e di conseguenza aggiorna solo quelli necessari, migliorando le performance
                                 <div key={shift.idTurno} className="bg-white p-5 rounded-lg shadow-sm border-l-4 border-blue-600 hover:shadow-md transition-shadow">
                                     <h3 className="font-bold text-lg text-gray-800 capitalize mb-1">{dateString}</h3>
                                     <p className="text-2xl font-semibold text-blue-600 mb-3">
+                                        {/* Mostra l'ora di inizio e fine del turno */}
                                         {startTime} - {endTime}
                                     </p>
 
                                     {/* Dettagli dei sottoturni */}
+                                    {/* Se ci sono sottoturni, mostra una lista di sottoturni */}
                                     {shift.sottoturni && shift.sottoturni.length > 0 && (
                                         <div className="mt-4 pt-3 border-t border-gray-100 text-sm">
                                             <p className="font-medium text-gray-600 mb-2">Attività:</p>
                                             <ul className="space-y-2">
+                                                {/* Cicliamo sull'array dei sottoturni */}
                                                 {shift.sottoturni.map(st => (
                                                     <li key={st.idSottoturno} className="text-gray-600">
                                                         <div className="flex justify-between items-start gap-2">
@@ -118,6 +133,7 @@ export default async function Page({ params, searchParams }) {
                     </form>
                 </div>
 
+                {/* Se non ci sono turni, mostra un messaggio */}
                 {!dailySchedule || dailySchedule.length === 0 ? (
                     <div className="bg-yellow-50 p-6 rounded-lg border border-yellow-200 flex items-start gap-3">
                         <svg className="w-6 h-6 text-yellow-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -143,17 +159,21 @@ export default async function Page({ params, searchParams }) {
                                     {dailySchedule.map((shift) => (
                                         <tr key={shift.idTurno} className="hover:bg-gray-50 transition-colors">
                                             <td className="px-6 py-4 whitespace-nowrap">
+                                                {/* Mostra il nome e il ruolo del dipendente */}
                                                 <div className="text-sm font-medium text-gray-900">{shift.utente.nome} {shift.utente.cognome}</div>
                                                 <div className="text-xs text-gray-500">{shift.utente.ruolo}</div>
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap">
+                                                {/* Mostra l'ora di inizio e fine del turno */}
                                                 <div className="text-sm text-gray-900 font-medium">
                                                     {new Date(shift.oraInizio).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} - {new Date(shift.oraFine).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
                                                 </div>
                                             </td>
                                             <td className="px-6 py-4">
+                                                {/* Se ci sono sottoturni, mostra una lista di sottoturni */}
                                                 {shift.sottoturni && shift.sottoturni.length > 0 ? (
                                                     <div className="space-y-1">
+                                                        {/* Cicliamo sull'array dei sottoturni */}
                                                         {shift.sottoturni.map(st => (
                                                             <div key={st.idSottoturno} className="text-xs text-gray-600 flex gap-2 items-center">
                                                                 <span className="font-medium bg-gray-100 px-1 rounded">{st.tipo}</span>
@@ -163,6 +183,7 @@ export default async function Page({ params, searchParams }) {
                                                                     </span>
                                                                 )}
                                                                 <span className="text-gray-400">
+                                                                    {/* Mostra l'ora di inizio e fine del sottoturno */}
                                                                     {new Date(st.oraInizio).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}-{new Date(st.oraFine).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
                                                                 </span>
                                                             </div>

@@ -1,12 +1,15 @@
+// Pagina Profilo Dipendente
 import { getEmployeeProfile } from '@/app/lib/data';
 import { verifySession } from '@/app/lib/session';
 import { redirect } from 'next/navigation';
+// Icone per il profilo
 import { UserCircleIcon, BriefcaseIcon, StarIcon } from '@heroicons/react/24/outline';
 
 // Pagina Profilo Dipendente
 export default async function ProfilePage({ params }) {
     // Verifica che l'utente sia loggato
     const session = await verifySession();
+    // Estrae l'ID del dipendente dalla sessione
     const { id } = await params;
 
     // CONTROLLO DI SICUREZZA CRITICO:
@@ -35,6 +38,7 @@ export default async function ProfilePage({ params }) {
                             {/* Icona con opacità per effetto grafico */}
                             <UserCircleIcon className="w-20 h-20 md:w-24 md:h-24 opacity-80" />
                             <div>
+                                {/* Nome e cognome del dipendente */}
                                 <h1 className="text-3xl md:text-4xl font-bold">{user.nome} {user.cognome}</h1>
                                 {/* Username in azzurro chiaro per gerarchia visiva */}
                                 <p className="text-blue-100 text-lg">@{user.username}</p>
@@ -53,10 +57,12 @@ export default async function ProfilePage({ params }) {
                             <div className="bg-gray-50 rounded-xl p-6 space-y-4">
                                 <div>
                                     <p className="text-sm text-gray-500">Ruolo</p>
+                                    {/* Ruolo del dipendente */}
                                     <p className="font-medium text-gray-900">{user.ruolo}</p>
                                 </div>
                                 <div>
                                     <p className="text-sm text-gray-500">Ore Contrattuali Settimanali</p>
+                                    {/* Ore contrattuali settimanali del dipendente */}
                                     <p className="font-medium text-gray-900">{user.oreContratto} ore</p>
                                 </div>
                             </div>
@@ -89,7 +95,9 @@ export default async function ProfilePage({ params }) {
                                     Livelli Reparto
                                 </h2>
                                 <div className="space-y-3">
+                                    {/* Se il dipendente ha livelli reparto */}
                                     {user.livelliReparto.length > 0 ? (
+                                        // Iterazione livelli reparto
                                         user.livelliReparto.map((liv) => (
                                             <div key={liv.idReparto} className="flex items-center justify-between p-3 bg-white border border-gray-200 rounded-lg">
                                                 <span className="font-medium text-gray-700">{liv.reparto.nome}</span>
@@ -99,6 +107,7 @@ export default async function ProfilePage({ params }) {
                                                     <div className="w-24 h-2 bg-gray-200 rounded-full mr-3 overflow-hidden">
                                                         <div className="h-full bg-green-500" style={{ width: `${(liv.livello / 5) * 100}%` }}></div>
                                                     </div>
+                                                    {/* Livello del dipendente */}
                                                     <span className="text-sm font-bold text-gray-900">{liv.livello}/5</span>
                                                 </div>
                                             </div>
