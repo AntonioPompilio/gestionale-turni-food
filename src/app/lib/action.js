@@ -592,6 +592,20 @@ export async function publishWeeklyShifts(responsabileId, weekStartStr) {
                 data: { stato: 'PUBBLICATA' }
             });
 
+            // Rifiuta automaticamente le richieste "IN_ATTESA" per la settimana pubblicata
+            const absenceStart = new Date(weekStart);
+            const absenceEnd = new Date(weekStart);
+            absenceEnd.setDate(absenceEnd.getDate() + 7);
+
+            await tx.richiestaAssenza.updateMany({
+                where: {
+                    stato: 'IN_ATTESA',
+                    dataInizio: { lt: absenceEnd },
+                    dataFine: { gte: absenceStart }
+                },
+                data: { stato: 'RIFIUTATA' }
+            });
+
             return { status: 'success' };
         });
 

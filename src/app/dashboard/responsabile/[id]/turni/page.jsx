@@ -46,6 +46,17 @@ export default async function Page({ params, searchParams }) {
         currentDay = addDays(currentDay, 1); // passa al giorno successivo
     }
 
+    // Fetch Schedules for the week to determine status (Published/Draft)
+    // Needed for Generate Button visibility
+    const schedules = await prisma.scheduleGiornaliera.findMany({
+        where: {
+            data: {
+                gte: start,
+                lt: end
+            }
+        }
+    });
+
     // 5) Render UI: titolo + selettore settimana
     return (
         <div className="w-full">
@@ -62,6 +73,7 @@ export default async function Page({ params, searchParams }) {
                 <GenerateButton
                     weekStartStr={format(start, 'yyyy-MM-dd')}
                     pendingAbsences={pendingAbsences}
+                    schedules={schedules}
                 />
                 <PublishButton responsabileId={id} currentWeekStart={start} />
                 <Link

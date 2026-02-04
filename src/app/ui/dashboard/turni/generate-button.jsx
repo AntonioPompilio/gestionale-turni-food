@@ -5,7 +5,7 @@ import { generateWeeklyShiftsAction } from '@/app/lib/action';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
 
-export default function GenerateButton({ weekStartStr, pendingAbsences }) {
+export default function GenerateButton({ weekStartStr, pendingAbsences, schedules }) {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isGenerating, setIsGenerating] = useState(false);
     const [absenceDecisions, setAbsenceDecisions] = useState({});
@@ -58,6 +58,31 @@ export default function GenerateButton({ weekStartStr, pendingAbsences }) {
         }
     };
 
+    // VISIBILITY CHECKS
+    const weekStart = new Date(weekStartStr);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    // 1. Check if Week is completely in the Past
+    // Week End = Start + 6 days
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekEnd.getDate() + 6);
+    weekEnd.setHours(23, 59, 59, 999);
+
+    const isPastWeek = weekEnd < today;
+
+    // 2. Check if Week is fully Published
+    // We assume if ALL existing schedules found are 'PUBBLICATA', then it's published.
+    // If no schedules exist, it's not published.
+    // However, we want to hide if *any* significant part is published?
+    // User said: "not visible for published turns".
+    // If we have 7 days and all 7 are published -> Hide.
+    const isPublished = schedules && schedules.length > 0 && schedules.every(s => s.stato === 'PUBBLICATA');
+
+    if (isPastWeek || isPublished) {
+        return null;
+    }
+
     return (
         <>
             <button
@@ -68,7 +93,7 @@ export default function GenerateButton({ weekStartStr, pendingAbsences }) {
             </button>
 
             {isModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
                     <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
                         <h2 className="text-xl font-bold mb-4 text-gray-800">
                             Generazione Automatica Turni
