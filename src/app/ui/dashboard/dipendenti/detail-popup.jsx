@@ -15,7 +15,7 @@ export default function EmployeeDetailPopup({ employee }) {
             </button>
 
             {isOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overflow-x-hidden bg-gray-900 bg-opacity-50 p-4 md:inset-0">
+                <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overflow-x-hidden bg-gray-900/50 backdrop-blur-sm p-4 md:inset-0">
                     <div className="relative w-full max-w-md max-h-full rounded-lg bg-white shadow-xl">
                         {/* Modal Header */}
                         <div className="flex items-center justify-between rounded-t border-b p-4 md:p-5">

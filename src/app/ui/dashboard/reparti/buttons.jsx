@@ -39,7 +39,7 @@ export function ToggleDepartmentButton({ id, responsabileId, status }) {
             </button>
 
             {showConfirm && (
-                <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full flex items-center justify-center z-50">
+                <div className="fixed inset-0 bg-gray-600/50 backdrop-blur-sm overflow-y-auto h-full w-full flex items-center justify-center z-50">
                     <div className="bg-white p-5 rounded-lg shadow-xl max-w-sm mx-auto">
                         <h3 className="text-lg font-bold text-gray-900 mb-4">
                             {isAttivo ? 'Sospendi Reparto' : 'Riattiva Reparto'}
