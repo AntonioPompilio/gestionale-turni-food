@@ -175,8 +175,7 @@ async function main() {
           password: passwordHash,
           nome,
           cognome,
-          oreContratto: 30, // Default avg
-          oreContratto: 30, // Default avg
+          oreContratto: 40, // Default max
           ruolo: 'DIPENDENTE',
           stato: 'ATTIVO',
           qualifiche: {
@@ -191,52 +190,77 @@ async function main() {
 
 
     const staffList = [
-      // BAR STAFF (Cassieri)
+      // --- BAR STAFF (Need ~8-9 people for 225h load) ---
+      // Cassieri
       { n: 'Luigi', c: 'Manfredi', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 5 }, { id: bistrot.idReparto, lvl: 3 }] },
       { n: 'Anna', c: 'Esposito', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 4 }] },
       { n: 'Marco', c: 'Ricci', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 4 }] },
-      { n: 'Elisa', c: 'Romano', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 3 }] },
-      { n: 'Sara', c: 'Gallo', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 2 }] },
-      { n: 'Sofia', c: 'Bianchi', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 3 }] },
-      { n: 'Luca', c: 'Moretti', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 2 }] },
-      { n: 'Giulia', c: 'Neri', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 4 }] },
-      { n: 'Fabio', c: 'Rizzi', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 3 }] },
       { n: 'Monica', c: 'Galli', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 5 }] },
       { n: 'Alessandro', c: 'Zanoli', q: [qCassiere.idQualifica], l: [{ id: bar.idReparto, lvl: 5 }] },
+      // Generic Bar
+      { n: 'Jessica', c: 'DeLuca', q: [], l: [{ id: bar.idReparto, lvl: 4 }] },
+      { n: 'Francesca', c: 'Rizzo', q: [], l: [{ id: bar.idReparto, lvl: 3 }] },
+      { n: 'Matteo', c: 'Lombardi', q: [], l: [{ id: bar.idReparto, lvl: 3 }] },
+      { n: 'Alessia', c: 'Ferri', q: [], l: [{ id: bar.idReparto, lvl: 3 }] },
 
-      // RISTORANTE STAFF (Chefs)
+      // --- RISTORANTE STAFF (Need ~10 people for 300h load) ---
+      // Chefs
       { n: 'Giacomo', c: 'Ferrari', q: [qChef.idQualifica], l: [{ id: ristorante.idReparto, lvl: 5 }] },
       { n: 'Martina', c: 'Greco', q: [qChef.idQualifica], l: [{ id: ristorante.idReparto, lvl: 4 }] },
-      { n: 'Paolo', c: 'Bruno', q: [qChef.idQualifica], l: [{ id: ristorante.idReparto, lvl: 4 }] }, // Maybe Sous-chef
+      { n: 'Paolo', c: 'Bruno', q: [qChef.idQualifica], l: [{ id: ristorante.idReparto, lvl: 4 }] },
       { n: 'Antonio', c: 'Russo', q: [qChef.idQualifica], l: [{ id: ristorante.idReparto, lvl: 3 }] },
       { n: 'Elena', c: 'Marchetti', q: [qChef.idQualifica], l: [{ id: ristorante.idReparto, lvl: 3 }] },
-      { n: 'Roberto', c: 'Barbieri', q: [qChef.idQualifica], l: [{ id: ristorante.idReparto, lvl: 2 }] },
-      { n: 'Stefano', c: 'Longo', q: [qChef.idQualifica], l: [{ id: ristorante.idReparto, lvl: 3 }] },
-      { n: 'Laura', c: 'Pellegrini', q: [qChef.idQualifica], l: [{ id: ristorante.idReparto, lvl: 4 }] },
+      // Generic Ristorante
+      { n: 'Federico', c: 'Marino', q: [], l: [{ id: ristorante.idReparto, lvl: 3 }, { id: bistrot.idReparto, lvl: 3 }] },
+      { n: 'Lorenzo', c: 'Fontana', q: [], l: [{ id: ristorante.idReparto, lvl: 3 }] },
+      { n: 'Silvia', c: 'Caruso', q: [], l: [{ id: ristorante.idReparto, lvl: 3 }] },
+      { n: 'Marta', c: 'Vitale', q: [], l: [{ id: ristorante.idReparto, lvl: 3 }] },
+      { n: 'Pietro', c: 'Pugliese', q: [], l: [{ id: ristorante.idReparto, lvl: 3 }] },
 
-      // GENERIC STAFF (Jolly / Multi-reparto)
-      { n: 'Chiara', c: 'Conti', q: [], l: [{ id: bar.idReparto, lvl: 3 }, { id: bistrot.idReparto, lvl: 4 }] },
-      { n: 'Federico', c: 'Marino', q: [], l: [{ id: ristorante.idReparto, lvl: 2 }, { id: bistrot.idReparto, lvl: 3 }] },
-      { n: 'Jessica', c: 'DeLuca', q: [], l: [{ id: bar.idReparto, lvl: 4 }] },
-      { n: 'Davide', c: 'Costa', q: [], l: [{ id: bistrot.idReparto, lvl: 5 }] },
-      { n: 'Lorenzo', c: 'Fontana', q: [], l: [{ id: ristorante.idReparto, lvl: 2 }] },
-      { n: 'Francesca', c: 'Rizzo', q: [], l: [{ id: bar.idReparto, lvl: 1 }] },
+      // --- BISTROT STAFF (Need ~10 people for 260h load) ---
+      // Davide Costa was Overloaded (Lvl 5). Reducing to 3 to share load.
+      { n: 'Davide', c: 'Costa', q: [], l: [{ id: bistrot.idReparto, lvl: 3 }] },
+      { n: 'Simone', c: 'Piras', q: [], l: [{ id: bistrot.idReparto, lvl: 5 }] }, // Promoted to help balance
       { n: 'Giovanni', c: 'Sartori', q: [], l: [{ id: bistrot.idReparto, lvl: 3 }] },
-      { n: 'Silvia', c: 'Caruso', q: [], l: [{ id: ristorante.idReparto, lvl: 1 }] },
-      { n: 'Matteo', c: 'Lombardi', q: [], l: [{ id: bar.idReparto, lvl: 2 }] },
-      { n: 'Valentina', c: 'Giordano', q: [], l: [{ id: bistrot.idReparto, lvl: 2 }] },
-      { n: 'Daniele', c: 'Villa', q: [], l: [{ id: ristorante.idReparto, lvl: 3 }] },
-      { n: 'Alessia', c: 'Ferri', q: [], l: [{ id: bar.idReparto, lvl: 3 }] },
-      { n: 'Simone', c: 'Piras', q: [], l: [{ id: bistrot.idReparto, lvl: 4 }] },
-      { n: 'Marta', c: 'Vitale', q: [], l: [{ id: ristorante.idReparto, lvl: 2 }] },
+      { n: 'Valentina', c: 'Giordano', q: [], l: [{ id: bistrot.idReparto, lvl: 3 }] },
       { n: 'Riccardo', c: 'Serra', q: [], l: [{ id: bistrot.idReparto, lvl: 3 }] },
-      { n: 'Giorgia', c: 'Farina', q: [], l: [{ id: ristorante.idReparto, lvl: 2 }] },
-      { n: 'Andrea', c: 'Battaglia', q: [], l: [{ id: bar.idReparto, lvl: 3 }] },
-      { n: 'Nicola', c: 'Riva', q: [], l: [{ id: bistrot.idReparto, lvl: 2 }] },
-      { n: 'Alice', c: 'Monti', q: [], l: [{ id: ristorante.idReparto, lvl: 3 }] },
-      { n: 'Beatrice', c: 'Gatti', q: [], l: [{ id: bar.idReparto, lvl: 2 }] },
+      { n: 'Nicola', c: 'Riva', q: [], l: [{ id: bistrot.idReparto, lvl: 3 }] },
       { n: 'Tommaso', c: 'Sala', q: [], l: [{ id: bistrot.idReparto, lvl: 3 }] },
-      { n: 'Pietro', c: 'Pugliese', q: [], l: [{ id: ristorante.idReparto, lvl: 2 }] },
+      // Jolly/Shared
+      { n: 'Chiara', c: 'Conti', q: [], l: [{ id: bar.idReparto, lvl: 3 }, { id: bistrot.idReparto, lvl: 4 }] },
+
+      // --- SUPER JOLLY (High Availability & Skills) ---
+      {
+        n: 'Gabriele', c: 'Moretti',
+        q: [qCassiere.idQualifica, qChef.idQualifica],
+        l: [{ id: bar.idReparto, lvl: 4 }, { id: ristorante.idReparto, lvl: 4 }, { id: bistrot.idReparto, lvl: 4 }]
+      },
+      {
+        n: 'Vittoria', c: 'Santi',
+        q: [qCassiere.idQualifica, qChef.idQualifica],
+        l: [{ id: bar.idReparto, lvl: 3 }, { id: ristorante.idReparto, lvl: 3 }, { id: bistrot.idReparto, lvl: 3 }]
+      },
+      {
+        n: 'Edoardo', c: 'Rinaldi',
+        q: [qCassiere.idQualifica, qChef.idQualifica],
+        l: [{ id: bar.idReparto, lvl: 5 }, { id: ristorante.idReparto, lvl: 3 }, { id: bistrot.idReparto, lvl: 4 }]
+      },
+      {
+        n: 'Camilla', c: 'Pellegrini',
+        q: [qCassiere.idQualifica, qChef.idQualifica],
+        l: [{ id: bar.idReparto, lvl: 3 }, { id: ristorante.idReparto, lvl: 5 }, { id: bistrot.idReparto, lvl: 3 }]
+      },
+      // Backup Specialists (Level 5) to prevent holes when main staff rests
+      {
+        n: 'Claudio', c: 'Moretti',
+        q: [qCassiere.idQualifica],
+        l: [{ id: bar.idReparto, lvl: 5 }]
+      },
+      {
+        n: 'Giorgio', c: 'Valli',
+        q: [qChef.idQualifica],
+        l: [{ id: ristorante.idReparto, lvl: 5 }]
+      },
     ]
 
     for (const staff of staffList) {
