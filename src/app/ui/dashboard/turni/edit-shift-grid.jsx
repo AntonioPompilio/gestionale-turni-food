@@ -102,6 +102,21 @@ export default function EditShiftGrid({ employees, weekDates, responsabileId, we
         <div className="w-full">
             <div className="flex items-center justify-between mb-4">
                 <h1 className="text-2xl font-bold text-black">Modifica Turni</h1>
+                <div className="flex space-x-2">
+                    <Link
+                        href={`/dashboard/responsabile/${responsabileId}/turni?date=${weekStartStr}`}
+                        className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
+                    >
+                        Annulla
+                    </Link>
+                    <button
+                        onClick={handleSave}
+                        disabled={isPending}
+                        className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-50"
+                    >
+                        {isPending ? 'Salvataggio...' : 'Conferma Modifiche'}
+                    </button>
+                </div>
             </div>
 
             {error && (
@@ -226,21 +241,6 @@ export default function EditShiftGrid({ employees, weekDates, responsabileId, we
                 </table>
             </div>
 
-            <div className="mt-4 flex justify-end space-x-2">
-                <Link
-                    href={`/dashboard/responsabile/${responsabileId}/turni?date=${weekStartStr}`}
-                    className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
-                >
-                    Annulla
-                </Link>
-                <button
-                    onClick={handleSave}
-                    disabled={isPending}
-                    className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-50"
-                >
-                    {isPending ? 'Salvataggio...' : 'Conferma Modifiche'}
-                </button>
-            </div>
         </div >
     );
 }
