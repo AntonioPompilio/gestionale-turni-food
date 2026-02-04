@@ -640,6 +640,23 @@ export async function generateWeeklyShiftsAction(weekStartStr, pendingAbsenceDec
     }
 
     try {
+        // Step 0: Persist Absence Decisions (Approve/Reject)
+        if (pendingAbsenceDecisions && Object.keys(pendingAbsenceDecisions).length > 0) {
+            for (const [reqId, decision] of Object.entries(pendingAbsenceDecisions)) {
+                if (decision === 'APPROVE') {
+                    await prisma.richiestaAssenza.update({
+                        where: { idRichiesta: parseInt(reqId) },
+                        data: { stato: 'APPROVATA' }
+                    });
+                } else if (decision === 'REJECT') {
+                    await prisma.richiestaAssenza.update({
+                        where: { idRichiesta: parseInt(reqId) },
+                        data: { stato: 'RIFIUTATA' }
+                    });
+                }
+            }
+        }
+
         const result = await generateWeeklyShifts(weekStartStr, pendingAbsenceDecisions);
 
         revalidatePath(`/dashboard/responsabile/${session.userId}/turni`);

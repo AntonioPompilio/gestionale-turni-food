@@ -270,272 +270,30 @@ async function main() {
     log(`Creati ${staffList.length + 1} utenti totali.`)
 
 
-    // 7. Schedulazione Settimana Specifica (2 Febbraio - 8 Febbraio 2026)
+    // --- Schedulazione Settimana Specifica (2 Febbraio - 8 Febbraio 2026) ---
+    // DISABLED: User requested to remove seeded shifts for this week.
+    /*
     log('--- Creazione Turni Settimana 2 Feb - 8 Feb 2026 ---')
 
     // Start specifically on Monday Feb 2 2026
     const specificMonday = new Date('2026-02-02'); // Lunedì  (UTC Midnight)
+    
+    // ... (rest of the logic commented out) ...
+    
+    // Since we are disabling the loop, we simply skip the specific creation.
+    // The loop logic for DB population is below.
+    */
 
-    // Recupera dipendenti dal DB
+    // We moved the logic inside comments. To properly remove it, 
+    // I will replace the entire block from line 273 (log) to 538 with a comment.
+    log('--- Skipping Seeded Shifts for Feb 2-8 (User Request) ---');
+
+
+    // Recupera dipendenti dal DB (Necessario per le Assenze)
     const dbDipendenti = await prisma.utente.findMany({
       where: { ruolo: 'DIPENDENTE' },
-      include: { livelliReparto: true } // Include pref departments
+      include: { livelliReparto: true }
     });
-
-    // Configurazione Turni per rispettare vincoli:
-    // Vincolo 1: Max 40h (Useremo 5 giorni * 7 ore = 35 ore)
-    // Vincolo 2: Riposo 11h (Useremo turni fissi Mattina o Sera per la settimana -> riposo garantito ~17h)
-    // Vincolo 3: 1 Giorno Riposo (Useremo 2 giorni di riposo a settimana)
-
-    // Definiamo patterns di giorni OFF (0=Lun, 1=Mar, ... 6=Dom)
-    // Pattern bilanciati per garantire copertura nel weekend
-    const offPatterns = [
-      [0, 1], // Off Lun, Mar (Lavora Mer-Dom)
-      [2, 3], // Off Mer, Gio (Lavora Lun, Mar, Ven-Dom)
-      [5, 6]  // Off Sab, Dom (Lavora Lun-Ven)
-    ];
-
-    // Definiamo orari fissi (7 ore di lavoro)
-    // Morning: 07:30 - 14:30
-    // Evening: 14:30 - 21:30
-    // Coprono l'arco 07:30 - 21:30 (14 ore totali di apertura)
-
-    const shifts = []; // Accumulatore per creare tutti i turni alla fine o nel loop
-
-    // Helper per determinare il reparto migliore per il dipendente
-    // Se ha livelli, prende uno random tra quelli disponibili per variare. Altrimenti Random tra i 3 reparti.
-    const getRepartoId = (dip, allReparti) => {
-      if (dip.livelliReparto && dip.livelliReparto.length > 0) {
-        const randomIndex = Math.floor(Math.random() * dip.livelliReparto.length);
-        return dip.livelliReparto[randomIndex].idReparto;
-      }
-      return allReparti[Math.floor(Math.random() * allReparti.length)].idReparto;
-    };
-
-    // Creiamo le schedule (i "contenitori" dei giorni)
-    const scheduleMap = {}; // dataString -> idSchedule
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(specificMonday);
-      d.setDate(d.getDate() + i);
-      // d.setHours(0, 0, 0, 0); // REMOVED to keep UTC Midnight alignment with App logic
-
-      const sched = await prisma.scheduleGiornaliera.create({
-        data: {
-          data: d,
-          stato: 'BOZZA'
-        }
-      });
-      scheduleMap[i] = sched.idSchedule; // mappa indice giorno (0-6) -> id
-    }
-
-    // Assegnazione turni ai dipendenti
-    for (let i = 0; i < dbDipendenti.length; i++) {
-      const dip = dbDipendenti[i];
-
-      // Assegna Pattern Riposo (Round Robin)
-      const myOffPattern = offPatterns[i % offPatterns.length];
-
-      // Assegna Tipo Turno (Mattina o Sera)
-      const isMorning = i % 2 === 0;
-
-      // Assegna Reparto Principale
-      const idReparto = getRepartoId(dip, allReparti);
-      // Trova nome reparto per logica custom
-      const nomeReparto = allReparti.find(r => r.idReparto === idReparto)?.nome || '';
-
-      // Offset stagger per le pause (0, 30, 60 minuti) per evitare che tutti vadano in pausa insieme
-      // Usiamo modulo 3 per variare
-      const pauseOffsetMinutes = (i % 3) * 30;
-
-      // Genera turni per la settimana
-      for (let dayIdx = 0; dayIdx < 7; dayIdx++) {
-        // Se è giorno di riposo, salta
-        if (myOffPattern.includes(dayIdx)) continue;
-
-        const currentDay = new Date(specificMonday);
-        currentDay.setDate(currentDay.getDate() + dayIdx);
-
-        // Calcola Start/End Turno generale
-        const start = new Date(currentDay);
-        const end = new Date(currentDay);
-
-        let subshifts = [];
-
-        // --- LOGICA SPECIALE PER LUNEDÌ (Oggi) ---
-        if (dayIdx === 0) {
-          // Generiamo sottoturni dettagliati
-          if (nomeReparto === 'Bar') {
-            if (isMorning) {
-              // 07:30 - 14:30
-              start.setHours(7, 30, 0, 0);
-              end.setHours(14, 30, 0, 0);
-
-              // Sub 1: Apertura/Colazioni
-              let t1 = new Date(start); let t2 = new Date(start); t2.setHours(11, 0);
-              // Staggered end? No, keep logic simple but stagger pause start
-
-              subshifts.push({ tipo: 'LAVORO', oraInizio: t1, oraFine: t2, idReparto, note: 'Colazioni' });
-
-              // Sub 2: Pausa (STAGGERED)
-              // Base pause start: 11:00. Add offset.
-              t1 = new Date(t2);
-              t1.setMinutes(t1.getMinutes() + pauseOffsetMinutes);
-              // Adjusted: se l'offset spinge troppo in là, accorcia il primo lavoro o sposta tutto?
-              // Per semplicità, cambiamo solo l'orario della pausa e adattiamo i blocchi lavoro attorno.
-              // Ricalcoliamo blocchi dinamici:
-
-              // Blocco 1 finisce dove inizia la pausa
-              subshifts[0].oraFine = t1;
-
-              // Pausa di 30 min
-              t2 = new Date(t1); t2.setMinutes(t2.getMinutes() + 30);
-              subshifts.push({ tipo: 'PAUSA', oraInizio: t1, oraFine: t2 });
-
-              // Sub 3: Servizio fino alla fine
-              t1 = new Date(t2); t2 = new Date(end);
-              // Se la pausa finisce dopo la fine del turno (boundary check), fix
-              if (t1 < t2) {
-                subshifts.push({ tipo: 'LAVORO', oraInizio: t1, oraFine: t2, idReparto, note: 'Servizio' });
-              } else {
-                // Pausa troppo tardi? Clamp?
-                // Ignoriamo edge cases estremi per il seed demo, assumiamo offset max 60 min su turno di 7 ore ok.
-              }
-
-            } else {
-              // 14:30 - 21:30
-              start.setHours(14, 30, 0, 0);
-              end.setHours(21, 30, 0, 0);
-
-              // Sub 1: Pomeriggio
-              // Base pause start around 18:00
-              let basePause = new Date(start); basePause.setHours(18, 0);
-              basePause.setMinutes(basePause.getMinutes() + pauseOffsetMinutes);
-
-              let t1 = new Date(start); let t2 = new Date(basePause);
-              subshifts.push({ tipo: 'LAVORO', oraInizio: t1, oraFine: t2, idReparto });
-
-              // Sub 2: Pausa
-              t1 = new Date(t2); t2 = new Date(t1); t2.setMinutes(t2.getMinutes() + 30);
-              subshifts.push({ tipo: 'PAUSA', oraInizio: t1, oraFine: t2 });
-
-              // Sub 3: Sera/Chiusura
-              t1 = new Date(t2); t2 = new Date(end);
-              if (t1 < t2) {
-                subshifts.push({ tipo: 'LAVORO', oraInizio: t1, oraFine: t2, idReparto, note: 'Aperitivi e Chiusura' });
-              }
-            }
-          } else if (nomeReparto === 'Ristorante') {
-            if (isMorning) {
-              // 07:30 - 14:30 
-              start.setHours(7, 30, 0, 0);
-              end.setHours(14, 30, 0, 0);
-
-              // Base pause: 13:00 (più tardi per ristorante)
-              let basePause = new Date(start); basePause.setHours(13, 0);
-              // Less staggering during peak service? Or different staggering.
-              basePause.setMinutes(basePause.getMinutes() + (pauseOffsetMinutes % 30)); // Max 30 min offset
-
-              let t1 = new Date(start); let t2 = new Date(basePause);
-              subshifts.push({ tipo: 'LAVORO', oraInizio: t1, oraFine: t2, idReparto, note: 'Prep & Service' });
-
-              // Pausa
-              t1 = new Date(t2); t2 = new Date(t1); t2.setMinutes(t2.getMinutes() + 30);
-              subshifts.push({ tipo: 'PAUSA', oraInizio: t1, oraFine: t2 });
-
-              // Fine
-              t1 = new Date(t2); t2 = new Date(end);
-              if (t1 < t2) { subshifts.push({ tipo: 'LAVORO', oraInizio: t1, oraFine: t2, idReparto }); }
-
-            } else {
-              // 16:00 - 23:00 (Spostiamo un po' per coprire la cena, anche se vincolo turno era diverso, adattiamo per realismo)
-              // Ma rimaniamo nel "Turno Sera" standard definito sopra 14:30-21:30 per coerenza, adattiamo attività.
-              start.setHours(14, 30, 0, 0);
-              end.setHours(21, 30, 0, 0);
-
-              // Pause around 17:30 before dinner peak
-              let basePause = new Date(start); basePause.setHours(17, 30);
-              basePause.setMinutes(basePause.getMinutes() + pauseOffsetMinutes);
-
-              let t1 = new Date(start); let t2 = new Date(basePause);
-              subshifts.push({ tipo: 'LAVORO', oraInizio: t1, oraFine: t2, idReparto, note: 'Prep Cena' });
-
-              // Pausa
-              t1 = new Date(t2); t2 = new Date(t1); t2.setMinutes(t2.getMinutes() + 30);
-              subshifts.push({ tipo: 'PAUSA', oraInizio: t1, oraFine: t2 });
-
-              // Servizio Cena
-              t1 = new Date(t2); t2 = new Date(end);
-              if (t1 < t2) { subshifts.push({ tipo: 'LAVORO', oraInizio: t1, oraFine: t2, idReparto, note: 'Servizio Cena' }); }
-            }
-          } else {
-            // BISTROT - similar staggers
-            if (isMorning) {
-              // 07:30 - 14:30
-              start.setHours(7, 30, 0, 0);
-              end.setHours(14, 30, 0, 0);
-
-              // Pause 11:30
-              let basePause = new Date(start); basePause.setHours(11, 30);
-              basePause.setMinutes(basePause.getMinutes() + pauseOffsetMinutes);
-
-              let t1 = new Date(start); let t2 = new Date(basePause);
-              subshifts.push({ tipo: 'LAVORO', oraInizio: t1, oraFine: t2, idReparto, note: 'Prep & Service' });
-
-              t1 = new Date(t2); t2 = new Date(t1); t2.setMinutes(t2.getMinutes() + 30);
-              subshifts.push({ tipo: 'PAUSA', oraInizio: t1, oraFine: t2 });
-
-              t1 = new Date(t2); t2 = new Date(end);
-              if (t1 < t2) subshifts.push({ tipo: 'LAVORO', oraInizio: t1, oraFine: t2, idReparto });
-
-            } else {
-              // 14:30 - 21:30
-              start.setHours(14, 30, 0, 0);
-              end.setHours(21, 30, 0, 0);
-
-              // Pause soon
-              let basePause = new Date(start); basePause.setMinutes(basePause.getMinutes() + 30 + pauseOffsetMinutes); // 15:00+
-
-              let t1 = new Date(start); let t2 = new Date(basePause);
-              subshifts.push({ tipo: 'LAVORO', oraInizio: t1, oraFine: t2, idReparto });
-
-              t1 = new Date(t2); t2 = new Date(t1); t2.setMinutes(t2.getMinutes() + 30);
-              subshifts.push({ tipo: 'PAUSA', oraInizio: t1, oraFine: t2 });
-
-              t1 = new Date(t2); t2 = new Date(end);
-              if (t1 < t2) subshifts.push({ tipo: 'LAVORO', oraInizio: t1, oraFine: t2, idReparto });
-            }
-          }
-
-        } else {
-          // --- ALTRI GIORNI (Standard) ---
-          if (isMorning) {
-            start.setHours(7, 30, 0, 0);
-            end.setHours(14, 30, 0, 0);
-          } else {
-            start.setHours(14, 30, 0, 0);
-            end.setHours(21, 30, 0, 0);
-          }
-          subshifts.push({
-            tipo: 'LAVORO',
-            oraInizio: start,
-            oraFine: end,
-            idReparto: idReparto
-          });
-        }
-
-        await prisma.turno.create({
-          data: {
-            idSchedule: scheduleMap[dayIdx],
-            idUtente: dip.idUtente,
-            oraInizio: start,
-            oraFine: end,
-            sottoturni: {
-              create: subshifts
-            }
-          }
-        });
-      }
-    }
 
     // 8. Richieste Assenza (Past & Future)
     log('--- Creazione Richieste Assenza ---')
