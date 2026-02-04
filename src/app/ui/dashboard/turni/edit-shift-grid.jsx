@@ -26,6 +26,7 @@ export default function EditShiftGrid({ employees, weekDates, responsabileId, we
 
     const [isPending, startTransition] = useTransition();
     const [error, setError] = useState(null);
+    const [isClearModalOpen, setIsClearModalOpen] = useState(false);
 
     const handleTimeChange = (userId, dateStr, field, value) => {
         setShifts(prev => {
@@ -72,6 +73,41 @@ export default function EditShiftGrid({ employees, weekDates, responsabileId, we
         });
     };
 
+    const handleClearSchedule = () => {
+        const today = startOfDay(new Date());
+        const lockedDays = new Set();
+
+        employees.forEach(emp => {
+            emp.turni.forEach(t => {
+                if (t.schedule && t.schedule.stato === 'PUBBLICATA') {
+                    lockedDays.add(format(new Date(t.oraInizio), 'yyyy-MM-dd'));
+                }
+            });
+        });
+
+        weekDates.forEach(d => {
+            const dateObj = new Date(d);
+            if (isBefore(startOfDay(dateObj), today)) {
+                lockedDays.add(format(dateObj, 'yyyy-MM-dd'));
+            }
+        });
+
+        setShifts(prev => {
+            const newShifts = { ...prev };
+            Object.keys(newShifts).forEach(userId => {
+                const userShifts = { ...newShifts[userId] };
+                Object.keys(userShifts).forEach(dateStr => {
+                    if (!lockedDays.has(dateStr)) {
+                        userShifts[dateStr] = { start: '', end: '' };
+                    }
+                });
+                newShifts[userId] = userShifts;
+            });
+            return newShifts;
+        });
+        setIsClearModalOpen(false);
+    };
+
     // Convert string dates back to Date objects for display formatting
     const dates = weekDates.map(d => new Date(d));
 
@@ -109,6 +145,12 @@ export default function EditShiftGrid({ employees, weekDates, responsabileId, we
                     >
                         Annulla
                     </Link>
+                    <button
+                        onClick={() => setIsClearModalOpen(true)}
+                        className="px-4 py-2 text-sm font-medium text-red-600 bg-white border border-red-300 rounded-md hover:bg-red-50"
+                    >
+                        Svuota Schedule
+                    </button>
                     <button
                         onClick={handleSave}
                         disabled={isPending}
@@ -241,6 +283,36 @@ export default function EditShiftGrid({ employees, weekDates, responsabileId, we
                 </table>
             </div>
 
+
+
+            {/* Confirmation Modal */}
+            {
+                isClearModalOpen && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm">
+                        <div className="bg-white rounded-lg shadow-xl p-6 w-full max-w-md mx-4">
+                            <h3 className="text-lg font-bold text-gray-900 mb-2">Conferma svuotamento</h3>
+                            <p className="text-gray-600 mb-6">
+                                Sei sicuro di voler eliminare tutti i turni in bozza? I turni pubblicati non verranno modificati.
+                                Le modifiche dovranno comunque essere confermate con il tasto 'Conferma Modifiche'.
+                            </p>
+                            <div className="flex justify-end space-x-3">
+                                <button
+                                    onClick={() => setIsClearModalOpen(false)}
+                                    className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200"
+                                >
+                                    Annulla
+                                </button>
+                                <button
+                                    onClick={handleClearSchedule}
+                                    className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-md hover:bg-red-700"
+                                >
+                                    Svuota
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )
+            }
         </div >
     );
 }
