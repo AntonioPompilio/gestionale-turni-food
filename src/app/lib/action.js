@@ -441,7 +441,7 @@ export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr)
                         today.setHours(0, 0, 0, 0);
                         const scheduleDate = new Date(dateObj); // dateObj è già Date, ma assicuriamoci
                         scheduleDate.setHours(0, 0, 0, 0);
-
+                        //per ora la lascio commentata perchè altrimenti non mi fa modificare i turni della settimana corrente
                         // if (scheduleDate < today) {
                         //     throw new Error(`Impossibile modificare i turni del ${dateStr} perché è una data passata.`);
                         // }
@@ -629,3 +629,25 @@ export async function updateAbsenceRequestStatus(requestId, newStatus) {
     revalidatePath(`/dashboard/responsabile/${session.userId}/assenze`);
     return { success: true, message: 'Stato aggiornato con successo.' };
 }
+
+// US8: Generazione Automatica Turni
+import { generateWeeklyShifts } from './generation';
+
+export async function generateWeeklyShiftsAction(weekStartStr, pendingAbsenceDecisions) {
+    const session = await verifySession();
+    if (!session || session.role !== 'RESPONSABILE') {
+        return { success: false, message: 'Accesso negato.' };
+    }
+
+    try {
+        const result = await generateWeeklyShifts(weekStartStr, pendingAbsenceDecisions);
+
+        revalidatePath(`/dashboard/responsabile/${session.userId}/turni`);
+        return result;
+
+    } catch (error) {
+        console.error('Auto Generation Error:', error);
+        return { success: false, message: 'Errore interno durante la generazione.' };
+    }
+}
+
