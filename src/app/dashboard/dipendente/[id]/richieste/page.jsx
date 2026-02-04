@@ -38,6 +38,7 @@ export default async function RichiestePage({ params }) {
                 <h1 className="text-2xl font-bold text-gray-900 mb-8">Gestione Assenze e Indisponibilità</h1>
 
                 <div className="mb-12">
+                    {/* Form per le richieste */}
                     <RichiesteForm />
                 </div>
 
@@ -45,7 +46,7 @@ export default async function RichiestePage({ params }) {
                     <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
                         <h3 className="font-semibold text-gray-800">Le tue richieste</h3>
                     </div>
-
+                    {/* Se non ci sono richieste */}
                     {richieste.length === 0 ? (
                         <div className="p-8 text-center text-gray-500">
                             Non hai ancora inviato nessuna richiesta.

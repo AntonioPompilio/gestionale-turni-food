@@ -1,10 +1,10 @@
 import { verifySession } from '@/app/lib/session';
-// importa il { logout } da '@/app/lib/action';
+// Funzione per reindirizzare l'utente
 import { redirect } from 'next/navigation';
 
 
 export default async function Page({ params }) {
-    // Recupera le informazioni dell'utente autenticato
+    // Verifica sessione e permessi
     const session = await verifySession();
     // Recupera l'ID passato come parametro URL
     const { id } = await params;
