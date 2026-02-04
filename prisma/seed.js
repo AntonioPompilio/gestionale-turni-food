@@ -270,23 +270,7 @@ async function main() {
     log(`Creati ${staffList.length + 1} utenti totali.`)
 
 
-    // --- Schedulazione Settimana Specifica (2 Febbraio - 8 Febbraio 2026) ---
-    // DISABLED: User requested to remove seeded shifts for this week.
-    /*
-    log('--- Creazione Turni Settimana 2 Feb - 8 Feb 2026 ---')
 
-    // Start specifically on Monday Feb 2 2026
-    const specificMonday = new Date('2026-02-02'); // Lunedì  (UTC Midnight)
-    
-    // ... (rest of the logic commented out) ...
-    
-    // Since we are disabling the loop, we simply skip the specific creation.
-    // The loop logic for DB population is below.
-    */
-
-    // We moved the logic inside comments. To properly remove it, 
-    // I will replace the entire block from line 273 (log) to 538 with a comment.
-    log('--- Skipping Seeded Shifts for Feb 2-8 (User Request) ---');
 
 
     // Recupera dipendenti dal DB (Necessario per le Assenze)
@@ -358,6 +342,8 @@ async function main() {
       });
 
       log('Create 5 richieste di assenza (2 passate, 3 future/correnti)');
+
+
     }
 
     log('Seeding completato con successo!')

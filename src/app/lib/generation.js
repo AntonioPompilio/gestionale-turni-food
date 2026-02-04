@@ -458,57 +458,37 @@ function finalizeShift(rawShift, weekStart, userId) {
         pauseEnd = pauseStart + 1; // 30 min pause
     }
 
-    if (rawShift.segments) {
-        // Multi-segment logic
+    // Helper to add subshift respecting pause
+    const addSub = (s, e, d) => {
+        if (pauseStart !== -1 && pauseStart >= s && pauseStart < e) {
+            if (pauseStart > s) subshifts.push(createSubShift('LAVORO', date, s, pauseStart, d));
+            subshifts.push(createSubShift('PAUSA', date, pauseStart, pauseEnd, d));
+            if (pauseEnd < e) subshifts.push(createSubShift('LAVORO', date, pauseEnd, e, d));
+        } else {
+            subshifts.push(createSubShift('LAVORO', date, s, e, d));
+        }
+    };
+
+    if (rawShift.segments && rawShift.segments.length > 0) {
+        // 1. Fill gap BEFORE first segment
+        const firstSeg = rawShift.segments[0];
+        if (rawShift.startSlot < firstSeg.startSlot) {
+            addSub(rawShift.startSlot, firstSeg.startSlot, firstSeg.deptId);
+        }
+
+        // 2. Segments
         rawShift.segments.forEach(seg => {
-            // Check if pause falls within this segment
-            if (pauseStart >= seg.startSlot && pauseStart < seg.endSlot) {
-                // Segment Interrupted by Pause
-                // Part 1: Start to Pause
-                if (pauseStart > seg.startSlot) {
-                    subshifts.push(createSubShift('LAVORO', date, seg.startSlot, pauseStart, seg.deptId));
-                }
-                // Pause
-                subshifts.push(createSubShift('PAUSA', date, pauseStart, pauseEnd, seg.deptId));
-
-                // Part 2: Pause End to Segment End
-                if (pauseEnd < seg.endSlot) {
-                    subshifts.push(createSubShift('LAVORO', date, pauseEnd, seg.endSlot, seg.deptId));
-                }
-            } else {
-                // No Pause Intersection (or pause was already handled or is future)
-                // BUT wait, if pause was completely BEFORE this segment, we just add normally.
-                // If pause is completely AFTER, we add normally.
-                // Careful: pause effectively "consumes" time.
-                // If shift was extended by generation logic (min 4h), we need to update segments?
-                // The Safe Expansion logic modified rawShift.startSlot/endSlot but NOT segments!
-                // FIX: If rawShift bounds differ from segments bounds, we must extend the first/last segment.
-
-                // We'll leave the complexity of adjusting segments for expansion for now 
-                // and assume expansion doesn't happen often across multi-depts or we simply extend the rendered segment.
-                // Ideally we should sync segments.
-
-                subshifts.push(createSubShift('LAVORO', date, seg.startSlot, seg.endSlot, seg.deptId));
-            }
+            addSub(seg.startSlot, seg.endSlot, seg.deptId);
         });
 
-        // CORRECTION For Expanded Shifts:
-        // If rawShift.startSlot < segments[0].startSlot, we prepend/extend first subshift.
-        // But since we already pushed, we might need to patch.
-        // Simpler: Just rely on rawShift start/end and if segments don't cover it, we fill?
-        // Let's assume for this fix that expansion generally doesn't break segments too badly.
-        // Actually, if we expanded, the pause logic above might place pause OUTSIDE segments.
-        // Let's rely on simple monolithic logic if segments missing, else loop.
-
-    } else {
-        // Fallback for single segment (legacy/simple)
-        if (pauseStart !== -1) {
-            subshifts.push(createSubShift('LAVORO', date, rawShift.startSlot, pauseStart, rawShift.deptId));
-            subshifts.push(createSubShift('PAUSA', date, pauseStart, pauseEnd, rawShift.deptId));
-            subshifts.push(createSubShift('LAVORO', date, pauseEnd, rawShift.endSlot, rawShift.deptId));
-        } else {
-            subshifts.push(createSubShift('LAVORO', date, rawShift.startSlot, rawShift.endSlot, rawShift.deptId));
+        // 3. Fill gap AFTER last segment
+        const lastSeg = rawShift.segments[rawShift.segments.length - 1];
+        if (rawShift.endSlot > lastSeg.endSlot) {
+            addSub(lastSeg.endSlot, rawShift.endSlot, lastSeg.deptId);
         }
+    } else {
+        // Fallback
+        addSub(rawShift.startSlot, rawShift.endSlot, rawShift.deptId);
     }
 
     return {
@@ -580,15 +560,23 @@ function applySideActivities(shifts, departments) {
     // 2. BISTROT
     const bistrot = departments.find(d => d.nome.toUpperCase() === 'BISTROT');
     if (bistrot) {
-        // Need to pick 2 distinct days. Let's say Mondy (0) and Thursday (3) or based on availability
-        let assignedCount = 0;
+        // Need to pick 2 distinct days with spacing (at least 3 days gap, e.g. Mon(0) & Thu(3)+)
+        let assignedDays = [];
         // Search all days
         for (let d = 0; d < 7; d++) {
-            if (assignedCount >= 2) break;
+            if (assignedDays.length >= 2) break;
+
+            // Spacing Check: If we already have an assignment, the next one must be at least 3 days later
+            // e.g. if Mon(0), next allowed is 0+3=3 (Thu).
+            if (assignedDays.length > 0) {
+                const lastDay = assignedDays[assignedDays.length - 1];
+                if (d < lastDay + 3) continue;
+            }
+
             const dayShifts = shifts.filter(s => s.dayIndex === d && s.idReparto === bistrot.idReparto);
             for (const s of dayShifts) {
                 if (addNote(s, 7.5, 8.5, 'Cambio olio')) {
-                    assignedCount++;
+                    assignedDays.push(d);
                     break;
                 }
             }
