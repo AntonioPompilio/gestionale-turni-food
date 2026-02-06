@@ -3,27 +3,30 @@
 import prisma from './prisma';
 import { createSession, deleteSession, verifySession } from './session';
 import bcrypt from 'bcrypt';
-import { redirect } from 'next/navigation';
-import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';//per il reindirizzamento
+import { revalidatePath } from 'next/cache';//per aggiornare la cache della route, quindi se una action modifica i dati di una route, allora posso aggiornare la cache della route
 import { verifyGlobalCoverage } from './coverage';
+
+
 //funzione per autenticare l'utente
 export async function authenticate(prevState, formData) {
+    //prendo i dati del form   
     const role = formData.get('role');
     const username = formData.get('username');
     const password = formData.get('password');
 
     let user;
-
+    //faccio la query per trovare l'utente e controllo se esiste
     try {
         user = await prisma.utente.findUnique({
             where: { username },
         });
-
+        //controllo se l'utente esiste
         if (!user) {
             return 'Credenziali non valide.';
         }
-
-        const passwordsMatch = await bcrypt.compare(password, user.password);
+        //controllo se la password è corretta, abche compare sarà asincrona perchè è una operazione di hash
+        const passwordsMatch = await bcrypt.compare(password, user.password);//confronta la pw inserita(hashandola ) con quella del db
         if (!passwordsMatch) {
             return 'Credenziali non valide.';
         }
@@ -35,6 +38,7 @@ export async function authenticate(prevState, formData) {
         await createSession(user.idUtente, user.ruolo, user.nome);
 
     } catch (error) {
+        //se c'è un errore di redirect, lo lancio
         if ((error).message.includes('NEXT_REDIRECT')) throw error;
         console.error('Login error:', error);
         return 'Qualcosa è andato storto.';
@@ -47,6 +51,8 @@ export async function authenticate(prevState, formData) {
         redirect(`/dashboard/dipendente/${user.idUtente}`);
     }
 }
+
+
 //funzione per logout
 export async function logout() {
     await deleteSession();
