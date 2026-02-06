@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';//per permettere il reindirizzamento
-import { decrypt } from './app/lib/session';
+import { decrypt } from './app/lib/session';//per permettere la decrittazione del cookie
 
 export async function middleware(request) {
-    const path = request.nextUrl.pathname;//ricava il path della pagina
+    const path = request.nextUrl.pathname;//ricava il path della pagina , si poteva anche usePathName()
 
     // definisce quali sono le root protette e quali sono le root publiche
     const isProtectedRoute = path.startsWith('/dashboard');
@@ -41,7 +41,7 @@ export async function middleware(request) {
     return NextResponse.next();//per permettere il passaggio alla pagina richiesta
 }
 
-// per permettere il middleware a tutte le pagine
+// per permettere il middleware a tutte le pagine, tranne quelle indicate tra virgolette
 export const config = {
     matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
 };

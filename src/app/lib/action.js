@@ -111,7 +111,7 @@ export async function createEmployee(prevState, formData) {
         return 'Errore durante la creazione del dipendente.';
     }
 
-    revalidatePath(`/dashboard/responsabile/${session.userId}/dipendenti`);
+    revalidatePath(`/dashboard/responsabile/${session.userId}/dipendenti`);//aggiorna la cache della route, cioè aggiorna i dati che visualizziamo
     redirect(`/dashboard/responsabile/${session.userId}/dipendenti`);
 }
 

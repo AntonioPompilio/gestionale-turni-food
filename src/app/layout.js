@@ -10,12 +10,12 @@ const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
 });
-
+//da qui potrei cambiare anche la favicon
 export const metadata = {
   title: "ShiftFlow - Gestione Turni",
   description: "Piattaforma smart per la gestione dei turni di lavoro",
 };
-
+//il children preso come props contiene il contenuto della pagina(cioè quella iniziale)
 export default function RootLayout({ children }) {
   return (
     <html lang="it">
