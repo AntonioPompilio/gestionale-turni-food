@@ -26,13 +26,13 @@ export default function LoginForm() {
         >
             <div className="space-y-6">
 
-                {/* SEZIONE RUOLO */}
+                {/* SEZIONE RUOLO , text-sm = font size piccolo, mb = margin bottom di 0.5rem*/}
                 <div>
                     <label htmlFor="role" className="block text-sm font-medium text-gray-700 mb-2">
                         Seleziona il tuo ruolo
                     </label>
 
-                    {/* Griglia con due opzioni: Dipendente e Responsabile */}
+                    {/* Griglia con due opzioni: Dipendente e Responsabile , grid-cols-2 = 2 colonne, gap-4 = gap di 1rem*/}
                     <div className="grid grid-cols-2 gap-4">
 
                         {/* OPZIONE DIPENDENTE */}
@@ -62,6 +62,7 @@ export default function LoginForm() {
                                 value="RESPONSABILE"
                                 className="peer sr-only"
                             />
+                            {/* peer-checked = se è selezionato */}
                             <div className="text-center py-3 px-4 rounded-lg border-2 border-gray-200 
                                             peer-checked:border-indigo-500 
                                             peer-checked:bg-indigo-50 
@@ -75,7 +76,7 @@ export default function LoginForm() {
                     </div>
                 </div>
 
-                {/* CAMPO USERNAME */}
+                {/* CAMPO USERNAME, focus:ring = per dare stile quando il campo è in focus, outline-none = per rimuovere lo stile di default, transition-all = per fare una transizione su tutti gli elementi */}
                 <div>
                     <label htmlFor="username" className="block text-sm font-medium text-gray-700 mb-1">
                         Username
@@ -114,7 +115,7 @@ export default function LoginForm() {
                     </div>
                 </div>
 
-                {/* BOTTONE DI LOGIN */}
+                {/* BOTTONE DI LOGIN , disabled:cursor not allowed = quando è disabilitato il cursore diventa non consentito, transition-colors = per fare una transizione su tutti gli elementi*/}
                 <div className="mt-6">
                     <button
                         aria-disabled={isPending} // accessibilità: indica che è in caricamento
@@ -129,12 +130,11 @@ export default function LoginForm() {
                     </button>
                 </div>
 
-                {/* MESSAGGIO DI ERRORE (se presente) */}
+                {/* MESSAGGIO DI ERRORE (se presente), flex h-8 = altezza di 2rem, items-end = allinea gli elementi all'ultimo elemento, space-x-1 = spazio tra gli elementi */}
                 {errorMessage && (
                     <div
                         className="flex h-8 items-end space-x-1"
-                        aria-live="polite"
-                        aria-atomic="true"
+
                     >
                         <p className="text-sm text-red-500 w-full text-center font-medium">
                             {errorMessage}

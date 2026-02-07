@@ -1,8 +1,7 @@
 //importo il client di prisma
 import prisma from './prisma';
 
-//funzione per ottenere il profilo di un dipendente
-// Funzione asincrona per recuperare il profilo completo dell'utente
+// Funzione asincrona per recuperare il profilo completo dell'utente(asincrona perchè è un'operazione costosa e js altrimenti si bloccherebbe )
 export async function getEmployeeProfile(id) {
     try {
         // Cerca un utente univoco tramite il suo ID
@@ -40,8 +39,7 @@ export async function fetchWeeklyShifts(startOfWeek, endOfWeek) {
         const employees = await prisma.utente.findMany({
             where: {
                 ruolo: 'DIPENDENTE',
-                // Opzionale: filtrare solo utenti attivi se richiesto
-                // stato: 'ATTIVO' 
+
             },
             orderBy: {
                 cognome: 'asc', // Ordine alfabetico per cognome
@@ -65,7 +63,7 @@ export async function fetchWeeklyShifts(startOfWeek, endOfWeek) {
                 richiesteAssenza: {
                     where: {
                         stato: 'APPROVATA',
-                        // Controllo overlap con la settimana:
+                        // Controllo le richieste di assenza in quella settimana 
                         // (StartA <= EndB) and (EndA >= StartB)
                         // Qui: RequestStart <= WeekEnd AND RequestEnd >= WeekStart
                         dataInizio: { lte: endOfWeek },
@@ -82,7 +80,7 @@ export async function fetchWeeklyShifts(startOfWeek, endOfWeek) {
 }
 
 // query per ottenere richieste assenza
-// Helper per ottenere oggi a mezzanotte UTC
+// Helper per ottenere la mezzanotte di oggi
 function getTodayUTC() {
     const now = new Date();
     // Creiamo una data UTC pura: YYYY-MM-DDT00:00:00.000Z
@@ -91,7 +89,7 @@ function getTodayUTC() {
     return new Date(`${isoDate}T00:00:00.000Z`);
 }
 
-// 1. Richieste FUTURE (da oggi in poi)
+// 1. Richieste FUTURE (da oggi in poi), prende in input lo status delle richieste che deve prendere(in attesa, approvate e rifiutate)
 export async function fetchFutureAbsenceRequests(statusFilter) {
     try {
         const today = getTodayUTC();
@@ -99,7 +97,7 @@ export async function fetchFutureAbsenceRequests(statusFilter) {
         const whereClause = {
             dataFine: { gte: today } // Finiscono oggi o dopo
         };
-
+        //per filtrare le richieste per stato
         if (statusFilter && statusFilter !== 'Tutte') {
             whereClause.stato = statusFilter;
         }
@@ -112,7 +110,7 @@ export async function fetchFutureAbsenceRequests(statusFilter) {
 
         // Ordinamento Custom per Stato (IN_ATTESA prioritario)
         const statusOrder = { 'IN_ATTESA': 0, 'APPROVATA': 1, 'RIFIUTATA': 2 };
-
+        //se le 2 richieste hanno lo stesso stato, ordina per data di inizio, quella più vicina viene prima
         requests.sort((a, b) => {
             const statusA = statusOrder[a.stato] ?? 99;
             const statusB = statusOrder[b.stato] ?? 99;
@@ -230,7 +228,7 @@ export async function fetchDailyPublishedSchedule(dateStr) {
 }
 
 
-// US13: Visualizzazione Turni Giornalieri
+// US13: Visualizzazione Turni Giornalieri(i sottoturni)
 export async function fetchDailyShifts(date) {
     try {
         // Range di ricerca: intera giornata specificata

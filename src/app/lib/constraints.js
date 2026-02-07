@@ -47,12 +47,13 @@ export async function verifyConstraints(weekStartStr) {
         }
     });
 
-    const issues = [];
+    const issues = [];//un array di oggetti che conterranno le violazioni dei vincoli
+    //è formato da oggetti con le seguenti proprietà: type, employeeName, message, value
 
     // Mappa: userId -> { user: Obj, shifts: [], workedDays: Set }
     // shifts contiene oggetti { start, end, dayTime }
     // workedDays tiene traccia dei giorni (YYYY-MM-DD) in cui il dipendente ha lavorato
-    const employeeShifts = {};
+    const employeeShifts = {};//un oggetto che conterrà i turni di ogni dipendente, in base all'id di ogni dipendente ne trova i turni per la settimana
 
     // 1) Raggruppa i turni per dipendente
     schedules.forEach(schedule => {
@@ -73,15 +74,13 @@ export async function verifyConstraints(weekStartStr) {
                     start: new Date(turno.oraInizio),
                     end: new Date(turno.oraFine),
 
-                    // dayTime non viene usato più avanti nel codice,
-                    // ma può essere utile per ordinamenti o debug.
-                    dayTime: schedule.data.getTime()
+                    dayTime: schedule.data.getTime()//per salvare i turni in millisecondi dell'orario, utile per ordinare i turni in base alla data
                 });
 
                 // Aggiunge il giorno lavorato in formato YYYY-MM-DD
                 // (usando la data dello schedule come identificatore di giorno)
                 employeeShifts[turno.idUtente].workedDays.add(
-                    schedule.data.toISOString().split('T')[0]
+                    schedule.data.toISOString().split('T')[0]//split('T')[0] serve per escludere l'ora
                 );
             });
         }
@@ -89,23 +88,23 @@ export async function verifyConstraints(weekStartStr) {
 
     // 2) Controlla vincoli per ogni dipendente
     for (const userId in employeeShifts) {
-        const { user, shifts, workedDays } = employeeShifts[userId];
-        const fullName = `${user.nome} ${user.cognome}`;
+        const { user, shifts, workedDays } = employeeShifts[userId];//prendo i turni di ogni dipendente
+        const fullName = `${user.nome} ${user.cognome}`;//prendo il nome e cognome del dipendente
 
         // --- Vincolo 1: Max 40 ore settimanali ---
         // Somma la durata di tutti i turni in millisecondi
-        const MAX_WEEKLY_HOURS = 40;
+        const MAX_WEEKLY_HOURS = 40;//massimo di ore settimanali consentite
         let totalMs = 0;
         shifts.forEach(s => {
-            totalMs += (s.end - s.start);
+            totalMs += (s.end - s.start);//somma la durata di tutti i turni in millisecondi
         });
 
         // Converte in ore
-        const totalHours = totalMs / (1000 * 60 * 60);
+        const totalHours = totalMs / (1000 * 60 * 60);//converte i millisecondi in ore
 
         // Se supera 40 ore, segnala violazione
         if (totalHours > MAX_WEEKLY_HOURS) {
-            issues.push({
+            issues.push({//aggiungo un elemento all'array di issues in cui mi dice che il dipendente ha superato le ore settimanali
                 type: 'max_hours',
                 employeeName: fullName,
                 message: `Supera le ${MAX_WEEKLY_HOURS} ore settimanali`,
@@ -115,23 +114,24 @@ export async function verifyConstraints(weekStartStr) {
 
         // --- Vincolo 2: Min 11 ore di riposo ---
         // Ordina i turni cronologicamente per calcolare gli intervalli di riposo
-        shifts.sort((a, b) => a.start - b.start);
+        shifts.sort((a, b) => a.start - b.start);//ordino i turni in base alla data
 
         // Confronta ogni turno con il successivo
         for (let i = 0; i < shifts.length - 1; i++) {
-            const currentEnd = shifts[i].end;
-            const nextStart = shifts[i + 1].start;
+            const currentEnd = shifts[i].end;//prendo la fine del turno corrente
+            const nextStart = shifts[i + 1].start;//prendo l'inizio del turno successivo
 
             // Tempo di riposo = nextStart - currentEnd
-            const diffMs = nextStart - currentEnd;
-            const diffHours = diffMs / (1000 * 60 * 60);
+            const diffMs = nextStart - currentEnd;//calcolo la differenza tra la fine del turno corrente e l'inizio del turno successivo
+            const diffHours = diffMs / (1000 * 60 * 60);//converte i millisecondi in ore
+            const MIN_REST_HOURS = 11;//minimo di ore di riposo consentite
 
             // Se riposo < 11 ore, segnala violazione
-            if (diffHours < 11) {
+            if (diffHours < MIN_REST_HOURS) {//se il riposo è inferiore a 11 ore, segnala violazione
                 issues.push({
                     type: 'rest_time',
                     employeeName: fullName,
-                    message: `Riposo inferiore a 11 ore tra due turni`,
+                    message: `Riposo inferiore a ${MIN_REST_HOURS} ore tra due turni`,
                     value: `${diffHours.toFixed(1)} ore`
                 });
             }
@@ -140,8 +140,8 @@ export async function verifyConstraints(weekStartStr) {
         // --- Vincolo 3: Almeno 1 giorno di riposo ---
         // Se un dipendente lavora in 7 giorni distinti su 7, allora non ha giorno libero.
         // (workedDays.size >= 7 => violazione)
-        if (workedDays.size >= 7) {
-            issues.push({
+        if (workedDays.size >= 7) {//se il dipendente ha lavorato in 7 giorni distinti su 7, allora non ha giorno libero
+            issues.push({//aggiungo un elemento all'array di issues
                 type: 'day_off',
                 employeeName: fullName,
                 message: `Nessun giorno di riposo nella settimana`,
