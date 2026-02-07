@@ -498,7 +498,8 @@ export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr)
 }
 
 // US16: Pubblicazione turni
-
+//la funzione controlla se ci sono problemi di copertura o vincoli, se non ci sono, pubblica i turni, altrimenti
+//restituisce un oggetto con i problemi di copertura e vincoli, che è generato dalle funzioni verifyGlobalCoverage e verifyConstraints
 export async function publishWeeklyShifts(responsabileId, weekStartStr) {
     const session = await verifySession();//verifico che l'utente sia loggato
     if (!session || session.role !== 'RESPONSABILE') {//verifico che l'utente sia un responsabile
@@ -629,7 +630,7 @@ import { generateWeeklyShifts } from './generation';//importo la funzione di gen
 //prende in input la data di inizio della settimana e le richieste con stato "in attesa"
 export async function generateWeeklyShiftsAction(weekStartStr, pendingAbsenceDecisions) {
     const session = await verifySession();
-    if (!session || session.role !== 'RESPONSABILE') {//verifico che l'utente sia loggato e sia un responsabile
+    if (!session || session.role !== 'RESPONSABILE') {
         return { success: false, message: 'Accesso negato.' };
     }
 

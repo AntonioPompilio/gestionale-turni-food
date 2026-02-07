@@ -28,8 +28,8 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
                 const sMins = s.getHours() * 60 + s.getMinutes();
                 const eMins = e.getHours() * 60 + e.getMinutes();
 
-                if (sMins < minTime) minTime = sMins;
-                if (eMins > maxTime) maxTime = eMins;
+                if (sMins < minTime) minTime = sMins;//trova l'ora minima tra tutti i turni
+                if (eMins > maxTime) maxTime = eMins;//trova l'ora massima tra tutti i turni
             });
         });
 

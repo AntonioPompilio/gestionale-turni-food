@@ -12,33 +12,22 @@ export default async function Page({ params }) {
     const session = await verifySession();
 
     // 2) Parametri route (es. /dashboard/responsabile/[id]/turni/[date]/modifica)
-    // Nota: spesso params non richiede await, ma non rompe.
     const { id, date } = await params;
 
-    // 3) Controllo accessi:
-    // - utente loggato
-    // - ruolo RESPONSABILE
-    // - deve essere lo stesso responsabile della pagina
-    //
-    // ATTENZIONE: redirect è commentato, quindi al momento la pagina NON blocca davvero.
-    if (!session || session.role !== 'RESPONSABILE' || session.userId !== id) {
-        // redirect('/');
-    }
-
-    // 4) Validazione base della data (se invalida -> 404)
+    // 3) Validazione base della data (se invalida -> 404)
     const dateObj = new Date(date);
     if (isNaN(dateObj.getTime())) {
         notFound();
     }
 
-    // 5) Recupero dati:
+    // 4) Recupero dati:
     // - elenco dipendenti con turni e sottoturni del giorno
     const employees = await fetchDailyShifts(date);
 
     // - elenco reparti per la selezione (usata nella modale dell’editor)
     const departments = await fetchDepartments();
 
-    // 6) Render UI pagina + editor
+    // 5) Render UI pagina + editor
     return (
         <main className="w-full">
             <div className="flex items-center justify-between mb-6">

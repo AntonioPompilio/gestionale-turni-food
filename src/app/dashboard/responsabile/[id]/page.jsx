@@ -1,7 +1,7 @@
 import { verifySession } from '@/app/lib/session';
 import { redirect } from 'next/navigation';
 
-export default async function Page({ params }) {
+export default async function Page({ params }) {//la pagina prende come parametro params che contiene l'id del responsabile contenuto nell'url
     // Verifica la sessione dell'utente autenticato
     // Recupera informazioni come userId, ruolo, ecc.
     const session = await verifySession();

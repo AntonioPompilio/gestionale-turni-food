@@ -1,33 +1,56 @@
 import { fetchWeeklyShifts } from '@/app/lib/data';
-import prisma from '@/app/lib/prisma'; // Need direct DB access for fast fetching pending absences or use data.js helper? Let's use direct fetching here for specific requirement.
+// Funzione che recupera dal database i turni settimanali dei dipendenti
+
+import prisma from '@/app/lib/prisma'; //
+// Client Prisma per interrogare direttamente il database
+
 import { startOfWeek, endOfWeek, format, addDays, isSameDay } from 'date-fns';
+// Funzioni di utilità per lavorare con le date:
+// - startOfWeek: trova l'inizio della settimana
+// - endOfWeek: trova la fine della settimana
+// - format: formatta una data in stringa
+// - addDays: aggiunge giorni a una data
+// - isSameDay: confronta due date per vedere se sono lo stesso giorno
+
 import { it } from 'date-fns/locale';
+// Locale italiano per formattare i nomi dei giorni in italiano
+
 import React from 'react';
 import Link from 'next/link';
+
 import WeekPicker from '@/app/ui/dashboard/turni/week-picker';
+// Componente UI per selezionare una settimana diversa
+
 import PublishButton from '@/app/ui/dashboard/turni/publish-button';
+// Bottone per pubblicare i turni della settimana
+
 import GenerateButton from '@/app/ui/dashboard/turni/generate-button';
+// Bottone per generare automaticamente i turni
 
 // Pagina Next.js (App Router). Essendo "async" e senza "use client",
 // gira sul SERVER e può fare fetch diretto ai dati.
-export default async function Page({ params, searchParams }) {
+export default async function Page({ params, searchParams }) {//params sarà l'id del responsabile, i searchParams saranno la data di riferimento
 
-    const { id } = await params;          // id utente dalla route (es. /dashboard/turni/[id])
-    const query = await searchParams;     // query string (es. ?date=2026-02-01)
+    const { id } = await params;
+    // id utente dalla route (es. /dashboard/turni/[id])
+
+    const query = await searchParams;
+    // query string (es. ?date=2026-02-01)
 
     // 1) Determina la data di riferimento:
     const dateParam = query?.date;
+    // Se c'è un parametro "date" nella query lo uso, altrimenti uso la data di oggi, in questo modo posso mostrare di default la settimana corrente
     const referenceDate = dateParam ? new Date(dateParam) : new Date();
 
     // 2) Calcola inizio e fine settimana della referenceDate
-    const start = startOfWeek(referenceDate, { weekStartsOn: 1 });
+    // weekStartsOn: 1 significa che la settimana inizia il Lunedì
+    const start = startOfWeek(referenceDate, { weekStartsOn: 1 });//weekStartsOn: 1 significa che la settimana inizia il Lunedì(di default inizia la domenica)
     const end = endOfWeek(referenceDate, { weekStartsOn: 1 });
 
     // 3) Recupera i dati dei turni per la settimana [start, end]
     const employees = await fetchWeeklyShifts(start, end);
 
-    // Fetch Pending Absences for this week
-    // Needed for Generation Modal
+    // prendo le richieste di assenza in attesa per la settimana corrente
     const pendingAbsences = await prisma.richiestaAssenza.findMany({
         where: {
             stato: 'IN_ATTESA',
@@ -42,12 +65,11 @@ export default async function Page({ params, searchParams }) {
     let currentDay = start;
 
     for (let i = 0; i < 7; i++) {
-        weekDays.push(currentDay);         // aggiunge il giorno corrente
+        weekDays.push(currentDay);          // aggiunge il giorno corrente
         currentDay = addDays(currentDay, 1); // passa al giorno successivo
     }
 
-    // Fetch Schedules for the week to determine status (Published/Draft)
-    // Needed for Generate Button visibility
+    // prendo le schedules giornaliere per la settimana corrente
     const schedules = await prisma.scheduleGiornaliera.findMany({
         where: {
             data: {
@@ -69,13 +91,15 @@ export default async function Page({ params, searchParams }) {
             </div>
 
             <div className="flex justify-end gap-3 mb-4">
-                {/* Button for Auto Generation */}
+                {/* bottone per generare i turni automaticamente */}
                 <GenerateButton
                     weekStartStr={format(start, 'yyyy-MM-dd')}
                     pendingAbsences={pendingAbsences}
                     schedules={schedules}
                 />
+                {/* bottone per pubblicare i turni */}
                 <PublishButton responsabileId={id} currentWeekStart={start} />
+                {/* bottone per modificare i turni */}
                 <Link
                     href={`/dashboard/responsabile/${id}/turni/modifica?date=${format(start, 'yyyy-MM-dd')}`}
                     className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700"
@@ -84,7 +108,7 @@ export default async function Page({ params, searchParams }) {
                 </Link>
             </div>
 
-            {/* Wrapper con scroll orizzontale nel caso la tabella sia larga */}
+            {/* Wrapper con scroll orizzontale nel caso la tabella sia larga, rtl:text-right = se il testo è da dx verso sx, lo allinea a destra   */}
             <div className="shadow-md rounded-lg">
                 <table className="w-full text-sm text-left rtl:text-right text-gray-500">
                     <thead className="text-xs text-center uppercase border-b bg-gray-50">
@@ -92,20 +116,20 @@ export default async function Page({ params, searchParams }) {
                         <tr>
                             {/* Prima colonna fissa (sticky) con il label "Name" */}
                             <th className="px-4 py-3 border-r bg-gray-100 min-w-[200px] sticky left-0 top-0 z-30">
-                                Name
+                                Nome
                             </th>
 
                             {weekDays.map((day) => {
-                                // Evidenzia SEMPRE il giorno di oggi reale (new Date())
+                                // Evidenzia  il giorno di oggi reale (new Date())
                                 // anche se stai visualizzando un'altra settimana.
                                 const isToday = isSameDay(day, new Date());
 
                                 return (
                                     <th
-                                        key={day.toISOString()}
+                                        key={day.toISOString()}//chiave che associa la data al pulsante
                                         colSpan={2} // ogni giorno ha due colonne: In e Out
                                         className={`px-2 py-2 border-r min-w-[140px] sticky top-0 z-20 ${isToday
-                                            ? 'bg-blue-100 border-b-2 border-blue-500 text-blue-800'
+                                            ? 'bg-blue-100 border-b-2 border-blue-500 text-blue-800'//stile applicato al giorno di oggi
                                             : 'bg-gray-100 text-gray-700'
                                             } hover:bg-blue-50 transition-colors cursor-pointer`}
                                     >
@@ -128,18 +152,18 @@ export default async function Page({ params, searchParams }) {
                         {/* HEADER 2: sotto-intestazioni "In" e "Out" per ogni giorno */}
                         <tr>
                             {/* cella vuota per allinearsi sotto la colonna "Name" */}
-                            <th className="px-4 py-2 border-r bg-gray-100 sticky left-0 z-10">
+                            <th className="px-4 py-2 border-r bg-gray-100 sticky top-0 left-0 z-10">
                             </th>
 
                             {weekDays.map((day) => (
                                 <React.Fragment key={`subheader-${day.toISOString()}`}>
                                     {/* colonna entrata */}
                                     <th className="px-1 py-1 border-r border-b text-center bg-gray-50 text-gray-500 font-medium w-[70px]">
-                                        In
+                                        in
                                     </th>
                                     {/* colonna uscita */}
                                     <th className="px-1 py-1 border-r border-b text-center bg-gray-50 text-gray-500 font-medium w-[70px]">
-                                        Out
+                                        out
                                     </th>
                                 </React.Fragment>
                             ))}
@@ -174,10 +198,10 @@ export default async function Page({ params, searchParams }) {
                                     });
 
                                     if (absence) {
-                                        return (
+                                        return (//react.fragment serve per non creare un elemento in più nel DOM, dandogli questa chiave occupa sia la cella in che la cella out
                                             <React.Fragment key={`${employee.idUtente}-${day.toISOString()}`}>
                                                 <td colSpan={2} className="px-2 py-2 border-r text-center bg-yellow-100 text-yellow-800 font-semibold text-xs">
-                                                    FERIE
+                                                    ASSENTE
                                                 </td>
                                             </React.Fragment>
                                         );
@@ -186,7 +210,6 @@ export default async function Page({ params, searchParams }) {
                                     // Se esiste il turno, formatta ore di inizio/fine, altrimenti stringa vuota
                                     const startTime = shift ? format(new Date(shift.oraInizio), 'HH:mm') : '';
                                     const endTime = shift ? format(new Date(shift.oraFine), 'HH:mm') : '';
-
                                     const isBozza = shift?.schedule?.stato === 'BOZZA';
 
                                     // Classi base
@@ -194,16 +217,16 @@ export default async function Page({ params, searchParams }) {
                                     let endClass = 'px-2 py-2 border-r text-center';
 
                                     if (shift) {
-                                        if (isBozza) {
+                                        if (isBozza) {//se il turno è in bozza, colora la cella di grigio
                                             startClass += ' bg-gray-100 text-gray-600 font-semibold italic';
                                             endClass += ' bg-gray-100 text-gray-600 font-semibold italic';
-                                        } else {
+                                        } else {//se i turni sono pubblicati, colora la cella di verde e rosso(in e out)
                                             startClass += ' bg-green-50 text-green-700 font-semibold';
                                             endClass += ' bg-red-50 text-red-700 font-semibold';
                                         }
                                     }
 
-                                    return (
+                                    return (// react fragment serve per non creare un elemento in più nel DOM(non potrei usare div perchè non potrei creare un div in tr), dandogli questa chiave occupa sia la cella in che la cella out
                                         <React.Fragment key={`${employee.idUtente}-${day.toISOString()}`}>
                                             {/* Colonna "In" */}
                                             <td className={startClass}>
@@ -235,4 +258,3 @@ export default async function Page({ params, searchParams }) {
         </div >
     );
 }
-
