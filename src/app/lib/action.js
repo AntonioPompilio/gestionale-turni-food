@@ -1,11 +1,12 @@
 'use server';
 
-import prisma from './prisma';
-import { createSession, deleteSession, verifySession } from './session';
-import bcrypt from 'bcrypt';
+import prisma from './prisma';//per la connessione al database
+import { createSession, deleteSession, verifySession } from './session';//per creare e eliminare sessioni
+import bcrypt from 'bcrypt';//per il confronto delle password
 import { redirect } from 'next/navigation';//per il reindirizzamento
 import { revalidatePath } from 'next/cache';//per aggiornare la cache della route, quindi se una action modifica i dati di una route, allora posso aggiornare la cache della route
-import { verifyGlobalCoverage } from './coverage';
+import { verifyGlobalCoverage } from './coverage';//per verificare la copertura globale dei reparti, verrà usato in publishWeeklyShifts
+import { verifyConstraints } from './constraints';//per verificare i vincoli, verrà usato in publishWeeklyShifts
 
 
 //funzione per autenticare l'utente
@@ -35,7 +36,7 @@ export async function authenticate(prevState, formData) {
             return 'Ruolo selezionato non corretto per questo utente.';
         }
 
-        await createSession(user.idUtente, user.ruolo, user.nome);
+        await createSession(user.idUtente, user.ruolo, user.nome);//crea la sessione
 
     } catch (error) {
         //se c'è un errore di redirect, lo lancio
@@ -59,14 +60,17 @@ export async function logout() {
     redirect('/');
 }
 
+
+
+
 // US1: creazione di un dipendente
 
 export async function createEmployee(prevState, formData) {
-    const session = await verifySession();
+    const session = await verifySession();//verifico che l'utente sia loggato e che sia un responsabile
     if (!session || session.role !== 'RESPONSABILE') {
         return 'Accesso negato: Solo i responsabili possono creare dipendenti.';
     }
-
+    //prendo i dati del form
     const username = formData.get('username');
     const password = formData.get('password');
     const nome = formData.get('nome');
@@ -74,16 +78,16 @@ export async function createEmployee(prevState, formData) {
     const oreContratto = parseInt(formData.get('oreContratto'));
     const qualificheJson = formData.get('qualifiche_json');
 
-    // Departments Levels
+    // Departments Levels, con parseInt prendo il valore numerico, se non viene inserito nulla, viene preso 1 di default
     const livBar = parseInt(formData.get('livello_Bar')) || 1;
     const livRist = parseInt(formData.get('livello_Ristorante')) || 1;
     const livBist = parseInt(formData.get('livello_Bistrot')) || 1;
     //per verificare che non venga assegnato un username esistente
     try {
         const existingUser = await prisma.utente.findUnique({ where: { username } });
-        if (existingUser) return `L'username "${username}" è già in uso. Scegline un altro.`;
+        if (existingUser) return `L'username "${username}" è già in uso. Scegline un altro.`;//per evitare username duplicati
 
-        const passwordHash = await bcrypt.hash(password, 10);
+        const passwordHash = await bcrypt.hash(password, 10);//hash della password
         let qualificheList = [];
         try { qualificheList = JSON.parse(qualificheJson); } catch (e) { qualificheList = []; }
         //transaction indica che l'operazione di creazione del dipendente deve essere fatta in un unico blocco
@@ -93,8 +97,7 @@ export async function createEmployee(prevState, formData) {
             });
             //ciclo per assegnare le qualifiche al dipendente
             for (const qName of qualificheList) {
-                let q = await tx.qualifica.findUnique({ where: { nome: qName } });
-                if (!q) q = await tx.qualifica.create({ data: { nome: qName } });
+                let q = await tx.qualifica.findUnique({ where: { nome: qName } });//controlla che la qualifica assegnata esista nel db
                 await tx.dipendenteQualifica.create({
                     data: { idUtente: newUser.idUtente, idQualifica: q.idQualifica }
                 });
@@ -103,7 +106,7 @@ export async function createEmployee(prevState, formData) {
             const departments = ['Bar', 'Ristorante', 'Bistrot'];
             const levels = { 'Bar': livBar, 'Ristorante': livRist, 'Bistrot': livBist };
             for (const deptName of departments) {
-                const dept = await tx.reparto.findUnique({ where: { nome: deptName } });
+                const dept = await tx.reparto.findUnique({ where: { nome: deptName } });//controlla che il reparto esista nel db
                 if (dept) {
                     await tx.livelloRepartoDipendente.create({
                         data: { idUtente: newUser.idUtente, idReparto: dept.idReparto, livello: levels[deptName] }
@@ -118,17 +121,17 @@ export async function createEmployee(prevState, formData) {
     }
 
     revalidatePath(`/dashboard/responsabile/${session.userId}/dipendenti`);//aggiorna la cache della route, cioè aggiorna i dati che visualizziamo
-    redirect(`/dashboard/responsabile/${session.userId}/dipendenti`);
+    redirect(`/dashboard/responsabile/${session.userId}/dipendenti`);//reindirizza alla pagina dei dipendenti
 }
 
 
-// US2: aggiornamento del profilo di un dipendente
+// US2: aggiornamento del profilo di un dipendente, prende in input l'id del dipendente da aggiornare, il previous state e i dati del form
 export async function updateEmployee(id, prevState, formData) {
-    const session = await verifySession();
+    const session = await verifySession();//verifico che l'utente sia loggato e che sia un responsabile
     if (!session || session.role !== 'RESPONSABILE') {
         return { message: 'Accesso negato.' };
     }
-
+    //prendo i dati del form
     const qualificheJson = formData.get('qualifiche_json');
     const oreContratto = parseInt(formData.get('oreContratto'));
     const livBar = parseInt(formData.get('livello_Bar')) || 1;
@@ -139,9 +142,9 @@ export async function updateEmployee(id, prevState, formData) {
         let qualificheList = [];
         try { qualificheList = JSON.parse(qualificheJson); } catch (e) { qualificheList = []; }
 
-        await prisma.$transaction(async (tx) => {
+        await prisma.$transaction(async (tx) => {//inizia la transazione
 
-            if (oreContratto && !isNaN(oreContratto)) {
+            if (oreContratto && !isNaN(oreContratto)) {//aggiorna le ore del contratto se sono state modificate
                 await tx.utente.update({
                     where: { idUtente: id },
                     data: { oreContratto }
@@ -156,7 +159,7 @@ export async function updateEmployee(id, prevState, formData) {
             for (const deptName of departments) {
                 const dept = await tx.reparto.findUnique({ where: { nome: deptName } });
                 if (dept) {
-                    await tx.livelloRepartoDipendente.upsert({
+                    await tx.livelloRepartoDipendente.upsert({//aggiorna il livello del dipendente se esiste, altrimenti lo crea
                         where: { idUtente_idReparto: { idUtente: id, idReparto: dept.idReparto } },
                         update: { livello: levels[deptName] },
                         create: { idUtente: id, idReparto: dept.idReparto, livello: levels[deptName] }
@@ -164,9 +167,8 @@ export async function updateEmployee(id, prevState, formData) {
                 }
             }
 
-            // Update Qualifications
-            // Easiest strategy: delete all for user, recreate current list.
-            await tx.dipendenteQualifica.deleteMany({ where: { idUtente: id } });
+            //aggiorna le qualifiche dei dipendenti
+            await tx.dipendenteQualifica.deleteMany({ where: { idUtente: id } });//elimina tutte le qualifiche del dipendente
             //ciclo per aggiornare le qualifiche dei dipendenti
             for (const qName of qualificheList) {
                 let q = await tx.qualifica.findUnique({ where: { nome: qName } });
@@ -184,24 +186,24 @@ export async function updateEmployee(id, prevState, formData) {
         return { message: 'Errore durante l\'aggiornamento.' };
     }
 
-    revalidatePath(`/dashboard/responsabile/${session.userId}/dipendenti`);
-    redirect(`/dashboard/responsabile/${session.userId}/dipendenti`);
+    revalidatePath(`/dashboard/responsabile/${session.userId}/dipendenti`);//aggiorna la cache della route
+    redirect(`/dashboard/responsabile/${session.userId}/dipendenti`);//reindirizza alla pagina dei dipendenti
 }
 
 // US3: Eliminazione logica (Soft Delete) / Toggle Status
 export async function toggleEmployeeStatus(id) {
-    const session = await verifySession();
+    const session = await verifySession();//verifico che l'utente sia loggato e che sia un responsabile
     if (!session || session.role !== 'RESPONSABILE') {
         return { message: 'Accesso negato.' };
     }
 
-    try {
-        const user = await prisma.utente.findUnique({ where: { idUtente: id } });
+    try {//inizia la transazione
+        const user = await prisma.utente.findUnique({ where: { idUtente: id } });//trova l'utente da eliminare
         if (!user) {
             return { message: 'Utente non trovato.' };
         }
 
-        const newStatus = user.stato === 'ATTIVO' ? 'INATTIVO' : 'ATTIVO';
+        const newStatus = user.stato === 'ATTIVO' ? 'INATTIVO' : 'ATTIVO';//cambia lo stato dell'utente
 
         await prisma.utente.update({
             where: { idUtente: id },
@@ -213,7 +215,8 @@ export async function toggleEmployeeStatus(id) {
         return { message: 'Errore durante l\'aggiornamento dello stato.' };
     }
 
-    revalidatePath(`/dashboard/responsabile/${session.userId}/dipendenti`);
+    revalidatePath(`/dashboard/responsabile/${session.userId}/dipendenti`);//aggiorna la cache della route
+    redirect(`/dashboard/responsabile/${session.userId}/dipendenti`);//reindirizza alla pagina dei dipendenti
 }
 
 // US-D3: Invia Richiesta Assenza
@@ -311,95 +314,92 @@ export async function updateDepartment(idReparto, responsabileId, prevState, for
 
 // US6: Sospensione Reparto (Soft Delete / Toggle Status)
 export async function toggleDepartmentStatus(idReparto, responsabileId) {
-    const session = await verifySession();
+    const session = await verifySession();//verifico che l'utente sia loggato e che sia un responsabile
     if (!session || session.role !== 'RESPONSABILE') {
         return { message: 'Accesso negato.' };
     }
 
-    try {
+    try {//inizia la transazione
         const reparto = await prisma.reparto.findUnique({ where: { idReparto: idReparto } });
         if (!reparto) {
             return { message: 'Reparto non trovato.' };
         }
 
-        const newStatus = reparto.stato === 'ATTIVO' ? 'INATTIVO' : 'ATTIVO';
+        const newStatus = reparto.stato === 'ATTIVO' ? 'INATTIVO' : 'ATTIVO';//setta il nuovo stato del reparto
 
         await prisma.reparto.update({
-            where: { idReparto: idReparto },
+            where: { idReparto: idReparto },//aggiorna lo stato del reparto
             data: { stato: newStatus }
         });
 
     } catch (error) {
-        console.error('Toggle Department Status Error:', error);
+        console.error('Toggle Department Status Error:', error);//gestisce l'errore
         return { message: 'Errore durante l\'aggiornamento dello stato del reparto.' };
     }
 
-    revalidatePath(`/dashboard/responsabile/${session.userId}/reparti`);
+    revalidatePath(`/dashboard/responsabile/${session.userId}/reparti`);//aggiorna la pagina
 }
 
 // US7: Creazione manuale turni (Salvataggio)
-export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr) {
-    const session = await verifySession();
-    if (!session || session.role !== 'RESPONSABILE') {
-        return { message: 'Accesso negato.' };
+export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr) {//prende in input l'id del responsabile, i dati dei turni e la data di inizio della settimana
+    const session = await verifySession();//verifico che l'utente sia loggato e che sia un responsabile
+    if (!session || session.role !== 'RESPONSABILE') {//se l'utente non è loggato o non è un responsabile
+        return { message: 'Accesso negato.' };//ritorna un messaggio di errore
     }
 
-    // shiftsData struct: { userId: { 'YYYY-MM-DD': { start: 'HH:mm', end: 'HH:mm' } } }
-    // weekStartStr: ISO string of the start of the week (Monday)
+    //  struttura dei dati dei turni: { userId: { 'YYYY-MM-DD': { start: 'HH:mm', end: 'HH:mm' } } }
+    //  data di inizio della settimana: ISO string della settimana (Lunedì)
 
-    try {
+    try {//inizia la transazione
         await prisma.$transaction(async (tx) => {
-            // Pre-fetch absences validation (Safety Net)
-            // It's expensive to query for every single shift, so let's check broadly or inside loop?
-            // Inside loop is fine given N users is small.
-            // Or better: for each user we are saving, check their absences.
 
             // Iteriamo sui dati ricevuti
             for (const [userIdStr, daysMap] of Object.entries(shiftsData)) {
                 const userId = parseInt(userIdStr);
 
-                // Fetch approvals for this user only once if needed, or query specifically.
-                // Let's do it inside the loop for simplicity and correctness with transaction.
 
-                // Get approved absences for this user
-                // We need to check if ANY of the dates being saved overlaps with an approved absence.
+
+                // Costruisce un array con SOLO le date in cui c'è  un turno da salvare(si comporta come una mappa questo oggetto, in cui le date sono le chiavi e i valori associati sono ora di inizio e fine turno)
                 const datesToSave = Object.keys(daysMap).filter(d => {
-                    // Only care if we are saving actual times (not deleting)
-                    // But wait, if we are deleting, it's fine. We only block CREATION/UPDATE on absence days.
+
+                    // Per ogni data 'd', recupero il valore associato in daysMap
+                    // (può essere: { start, end } oppure null/undefined)
                     const t = daysMap[d];
+
+                    // Tengo questa data SOLO se:
+                    // 1) t esiste (non è null/undefined)
+                    // 2) E contiene almeno un orario (start o end)
                     return t && (t.start || t.end);
                 });
 
+
                 if (datesToSave.length > 0) {
-                    // Check overlap with absences
+                    // prendo i giorni
+                    //prendo le assenze approvate per l'utente in modo tale da escluderle dal salvataggio dei turni
                     const activeAbsences = await tx.richiestaAssenza.findMany({
                         where: {
                             idUtente: userId,
                             stato: 'APPROVATA',
-                            // Overlap with any of the dates? 
-                            // It's harder to do "ANY of these dates" in one query without many ORs.
-                            // Easier: Get all approved absences for the user that intersect the *min* and *max* date of this batch? 
-                            // Or just all future/current stats.
-                            // Let's just find overlapping absences for each specific date being saved.
+
                         }
                     });
 
                     for (const dateStr of datesToSave) {
                         const shiftDate = new Date(dateStr);
                         shiftDate.setHours(0, 0, 0, 0);
-
+                        //controllo che non ci siano assenze approvate per la data in cui si vuole salvare il turno
                         const Conflict = activeAbsences.find(a => {
                             const start = new Date(a.dataInizio); start.setHours(0, 0, 0, 0);
                             const end = new Date(a.dataFine); end.setHours(23, 59, 59, 999);
                             return shiftDate >= start && shiftDate <= end;
                         });
-
+                        //se c'è un conflitto, lancia un errore
                         if (Conflict) {
                             throw new Error(`Impossibile salvare turno per il dipendente (ID: ${userId}) il ${dateStr}: Assenza Approvata.`);
                         }
                     }
                 }
-
+                //iteriamo sui giorni
                 for (const [dateStr, times] of Object.entries(daysMap)) {
                     // dateStr es: "2026-02-02"
                     // times: { start: "09:00", end: "14:00" } oppure null/empty se cancellato
@@ -420,37 +420,18 @@ export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr)
                             }
                         });
                     } else {
-                        // Se è PUBBLICATA, non possiamo modificarla!
-                        // Lanciamo un errore o saltiamo? Il requisito dice "rifiutata (errore o return controllato)"
-                        // Se la UI è fatta bene, non dovremmo arrivare qui, ma sicurezza prima di tutto.
+                        //per impedire di modificare i turni già pubblicati
                         if (schedule.stato === 'PUBBLICATA') {
-                            // Se stiamo cercando di modificare qualcosa su una schedule pubblicata
-                            // Verifichiamo se c'è un cambiamento reale? 
-                            // Per semplicità, blocchiamo qualsiasi scrittura su date pubblicate.
-                            // MA: shiftsData potrebbe contenere dati invariati. 
-                            // Però il task boundary dice "modifica turni". 
-                            // Se l'utente preme salva, invia tutto lo stato.
-                            // Se invia lo stesso stato invariato, non importa. 
-                            // Se invia modifiche su published, errore.
 
-                            // Comunque, per sicurezza estrema, se è PUBBLICATA, ignoriamo le modifiche per quel giorno
-                            // e magari logghiamo un warning. Oppure lanciamo errore se vediamo che stiamo cambiando i dati.
-                            // Per ora: BLOCCA SEVERAMENTE se c'è un tentativo di modifica.
-
-                            // Siccome non stiamo facendo un diff granulare qui, lanciare errore bloccherebbe tutto il form.
                             throw new Error(`Impossibile modificare i turni del ${dateStr} perché sono stati PUBBLICATI.`);
                         }
 
-                        // Check 2: Date passate (Read-Only)
+                        // Check 2: Date passate (Read-Only), in modo tale che le date passate al giorno attuale siano in sola lettura
                         // Calcoliamo "oggi" (start of day)
                         const today = new Date();
                         today.setHours(0, 0, 0, 0);
                         const scheduleDate = new Date(dateObj); // dateObj è già Date, ma assicuriamoci
                         scheduleDate.setHours(0, 0, 0, 0);
-                        //per ora la lascio commentata perchè altrimenti non mi fa modificare i turni della settimana corrente
-                        // if (scheduleDate < today) {
-                        //     throw new Error(`Impossibile modificare i turni del ${dateStr} perché è una data passata.`);
-                        // }
 
                         // Se esiste ed è BOZZA, assicuriamoci che resti BOZZA o la aggiorniamo se necessario
                         if (schedule.stato !== 'BOZZA') {
@@ -480,11 +461,9 @@ export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr)
                         continue;
                     }
 
-                    // Caso B: Creazione o Modifica
+                    // Caso B: Creazione o Modifica, permette di modificare o creare un turno in bozza per un dipendente
                     // Costruiamo i datetime completi.
                     // dateStr = "2026-02-02", times.start = "09:00" -> "2026-02-02T09:00:00"
-                    // ATTENZIONE: le date in JS/Prisma sono oggetto Date.
-                    // Assumiamo che l'input sia coerente.
                     const startDateTime = new Date(`${dateStr}T${times.start}`);
                     const endDateTime = new Date(`${dateStr}T${times.end}`);
 
@@ -514,16 +493,15 @@ export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr)
         return { message: 'Errore durante il salvataggio dei turni.' };
     }
 
-    revalidatePath(`/dashboard/responsabile/${responsabileId}/turni`);
+    revalidatePath(`/dashboard/responsabile/${responsabileId}/turni`);//aggiorna la cache del percorso
     redirect(`/dashboard/responsabile/${responsabileId}/turni?date=${weekStartStr}`);
 }
 
 // US16: Pubblicazione turni
-import { verifyConstraints } from './constraints';
 
 export async function publishWeeklyShifts(responsabileId, weekStartStr) {
-    const session = await verifySession();
-    if (!session || session.role !== 'RESPONSABILE') {
+    const session = await verifySession();//verifico che l'utente sia loggato
+    if (!session || session.role !== 'RESPONSABILE') {//verifico che l'utente sia un responsabile
         return { message: 'Accesso negato.' };
     }
 
@@ -534,33 +512,32 @@ export async function publishWeeklyShifts(responsabileId, weekStartStr) {
         // Per semplicità usiamo la data passata come inizio
 
         // US14: Verifica Copertura Globale
-        const coverageIssues = await verifyGlobalCoverage(weekStartStr);
+        const coverageIssues = await verifyGlobalCoverage(weekStartStr);//verifico che per quella settimana siano coperti tutti i reparti
 
         // US15: Verifica Vincoli Ore e Riposi
-        const constraintIssues = await verifyConstraints(weekStartStr);
+        const constraintIssues = await verifyConstraints(weekStartStr);//verifico che per quella settimana siano rispettati i vincoli legali
 
-        if (coverageIssues.length > 0 || constraintIssues.length > 0) {
+        if (coverageIssues.length > 0 || constraintIssues.length > 0) {//se ci sono problemi di copertura o vincoli, restituisco un errore
             return {
                 status: 'validation_failed',
-                coverageIssues,
-                constraintIssues
+                coverageIssues,//lista di errori di copertura(quindi per ogni fascia oraria mi viene mostrato quanto personale serve e quanto personale c'è)
+                constraintIssues//lista di errori di vincoli(quindi per ogni dipendente mi viene mostrato se ha violato qualche vincolo)
             };
         }
 
-        // Transaction per consistenza
+        // Transazione per la pubblicazione dei turni
         const result = await prisma.$transaction(async (tx) => {
             // Cerchiamo tutte le schedule della settimana (7 giorni)
             // Dobbiamo trovare le schedule che ricadono in [weekStart, weekStart + 6 days]
-
-            // Costruiamo range date con buffer per gestire fuso orario (es. Seed crea a 23:00 UTC del giorno prima)
+            // Costruiamo range date con buffer per non avere problemi con il fuso orario
             // Assumiamo che weekStart sia lunedì UTC 00:00
 
             const startRange = new Date(weekStart);
-            startRange.setHours(startRange.getHours() - 6); // es. Domenica 18:00 UTC
+            startRange.setHours(startRange.getHours() - 6); // es. Domenica 18:00 UTC(da lunedi a mezzanotte UTC - 6 ore)
 
             const endRange = new Date(weekStart);
             endRange.setDate(endRange.getDate() + 7);
-            endRange.setHours(endRange.getHours() - 6); // es. Domenica successiva 18:00 UTC
+            endRange.setHours(endRange.getHours() - 6); // es. Domenica successiva 18:00 UTC(da lunedi a mezzanotte UTC - 6 ore)
 
             // Recuperiamo le schedule esistenti in questo range
             const schedules = await tx.scheduleGiornaliera.findMany({
@@ -575,11 +552,7 @@ export async function publishWeeklyShifts(responsabileId, weekStartStr) {
             // Se non c'è nessuna schedule, non c'è nulla da pubblicare.
             // O consideriamo che sia "tutto già pubblicato" (vuoto) o "successo".
             if (schedules.length === 0) {
-                // Tuttavia, l'utente vede la griglia. Se è vuota, tecnicamente è "published empty".
-                // Ma il requisito dice: "se l'utente tenta di pubblicare una settimana in cui i turni sono già tutti pubblicati... scritta temporanea"
-                // Se non esistono record, non sono "già pubblicati" nel senso di "stato=PUBBLICATO".
-                // Ma se non ci sono bozze, forse dovremmo dire "Già pubblicato"?
-                // Controlliamo se ce n'è almeno una in BOZZA.
+                // se non ci sono schedule con turni in bozza, significa che sono già tutti pubblicati
                 return { status: 'already_published' };
             }
 
@@ -602,7 +575,7 @@ export async function publishWeeklyShifts(responsabileId, weekStartStr) {
             const absenceStart = new Date(weekStart);
             const absenceEnd = new Date(weekStart);
             absenceEnd.setDate(absenceEnd.getDate() + 7);
-
+            //setto il loro stato su rifiutate se pubblico e non considero le richieste in attesa
             await tx.richiestaAssenza.updateMany({
                 where: {
                     stato: 'IN_ATTESA',
@@ -615,7 +588,7 @@ export async function publishWeeklyShifts(responsabileId, weekStartStr) {
             return { status: 'success' };
         });
 
-        revalidatePath(`/dashboard/responsabile/${responsabileId}/turni`);
+        revalidatePath(`/dashboard/responsabile/${responsabileId}/turni`);//aggiorna la cache del percorso
         return result;
 
     } catch (error) {
@@ -627,16 +600,17 @@ export async function publishWeeklyShifts(responsabileId, weekStartStr) {
 // US18: Gestione Richieste Assenza (Approva/Rifiuta/Attesa)
 export async function updateAbsenceRequestStatus(requestId, newStatus) {
     const session = await verifySession();
-    if (!session || session.role !== 'RESPONSABILE') {
+    if (!session || session.role !== 'RESPONSABILE') {//verifico che l'utente sia loggato e sia un responsabile
         return { message: 'Accesso negato.' };
     }
 
     const allowedStatuses = ['APPROVATA', 'RIFIUTATA', 'IN_ATTESA'];
-    if (!allowedStatuses.includes(newStatus)) {
+    if (!allowedStatuses.includes(newStatus)) {//verifico che lo stato della richiesta sia valido
         return { message: 'Stato non valido.' };
     }
 
     try {
+        //aggiorno lo stato della richiesta
         await prisma.richiestaAssenza.update({
             where: { idRichiesta: requestId },
             data: { stato: newStatus }
@@ -646,30 +620,30 @@ export async function updateAbsenceRequestStatus(requestId, newStatus) {
         return { message: 'Errore durante l\'aggiornamento dello stato.' };
     }
 
-    revalidatePath(`/dashboard/responsabile/${session.userId}/assenze`);
+    revalidatePath(`/dashboard/responsabile/${session.userId}/assenze`);//aggiorna la cache del percorso
     return { success: true, message: 'Stato aggiornato con successo.' };
 }
 
 // US8: Generazione Automatica Turni
-import { generateWeeklyShifts } from './generation';
-
+import { generateWeeklyShifts } from './generation';//importo la funzione di generazione turni
+//prende in input la data di inizio della settimana e le richieste con stato "in attesa"
 export async function generateWeeklyShiftsAction(weekStartStr, pendingAbsenceDecisions) {
     const session = await verifySession();
-    if (!session || session.role !== 'RESPONSABILE') {
+    if (!session || session.role !== 'RESPONSABILE') {//verifico che l'utente sia loggato e sia un responsabile
         return { success: false, message: 'Accesso negato.' };
     }
 
     try {
-        // Step 0: Persist Absence Decisions (Approve/Reject)
-        if (pendingAbsenceDecisions && Object.keys(pendingAbsenceDecisions).length > 0) {
-            for (const [reqId, decision] of Object.entries(pendingAbsenceDecisions)) {
-                if (decision === 'APPROVE') {
-                    await prisma.richiestaAssenza.update({
+        //prendo le richieste di assenza con stato "in attesa"
+        if (pendingAbsenceDecisions && Object.keys(pendingAbsenceDecisions).length > 0) {//se ci sono richieste in attesa
+            for (const [reqId, decision] of Object.entries(pendingAbsenceDecisions)) {//per ogni richiesta in attesa
+                if (decision === 'APPROVE') {//se la richiesta è approvata
+                    await prisma.richiestaAssenza.update({//setta lo stato su approvata
                         where: { idRichiesta: parseInt(reqId) },
                         data: { stato: 'APPROVATA' }
                     });
-                } else if (decision === 'REJECT') {
-                    await prisma.richiestaAssenza.update({
+                } else if (decision === 'REJECT') {//se la richiesta è rifiutata
+                    await prisma.richiestaAssenza.update({//setta lo stato su rifiutata
                         where: { idRichiesta: parseInt(reqId) },
                         data: { stato: 'RIFIUTATA' }
                     });
@@ -677,9 +651,9 @@ export async function generateWeeklyShiftsAction(weekStartStr, pendingAbsenceDec
             }
         }
 
-        const result = await generateWeeklyShifts(weekStartStr, pendingAbsenceDecisions);
+        const result = await generateWeeklyShifts(weekStartStr, pendingAbsenceDecisions);//metto in result il risultato della generazione turni
 
-        revalidatePath(`/dashboard/responsabile/${session.userId}/turni`);
+        revalidatePath(`/dashboard/responsabile/${session.userId}/turni`);//aggiorna la cache del percorso
         return result;
 
     } catch (error) {

@@ -35,7 +35,7 @@ export default function NavLinks({ userId }) {
         ];
     }
 
-
+    //md = medium, p-2 = padding di 0.5rem ,px-3 ≈ 0.75rem(padding orizzontale)
     return (
         <>
             {links.map((link) => {

@@ -6,12 +6,13 @@ import prisma from './prisma';
  *   personale assegnato (turni sovrapposti) >= personale richiesto (fasce dei reparti)
  *
  * @param {string|Date} weekStartStr - Inizio settimana (Lunedì).
- * @returns {Promise<Array>} - Lista di slot scoperti (vuota se tutto coperto).
+ * @returns {Promise<Array>} - Lista di slot scoperti (vuota se tutto coperto), un array di oggetti con le proprietà: type, departmentName, day, time, required, assigned
  */
+//in maniera molto semplice, questo codice divide la giornata in 48 fasce da 30 minuti , conta qual'è la copertura richiesta per ogni reparto in quella
+//mezz'ora e confronta con il personale che lavorerà in quella mezz'ora(se avremo delle fasce orarie sottostaffate vengono segnalate in un array di oggetti issues)
 export async function verifyGlobalCoverage(weekStartStr) {
     // Converte l'input in Date.
-    // ATTENZIONE: se weekStartStr non è ISO, new Date(...) può essere ambiguo.
-    const weekStart = new Date(weekStartStr);
+    const weekStart = new Date(weekStartStr);//converte l'input in Date
 
     // 1) Carica i requisiti di tutti i reparti attivi (Reparto + relative fasce)
     // Ogni fascia contiene: periodo (LUN_GIO / VEN_DOM), oraInizio, oraFine, personaleMinimo, ecc.
@@ -43,15 +44,15 @@ export async function verifyGlobalCoverage(weekStartStr) {
         }
     });
 
-    // Appiattisce tutti i turni in un unico array (più comodo da scorrere)
     // allTurni conterrà oggetti turno con t.oraInizio e t.oraFine (Date).
     let allTurni = [];
     schedules.forEach(s => {
-        if (s.turni) allTurni.push(...s.turni);
+        if (s.turni) allTurni.push(...s.turni);//aggiunge tutti i turni di ogni schedule all'array allTurni
     });
 
     // Array finale dei problemi di copertura (slot scoperti)
-    const issues = [];
+    const issues = [];//un array di oggetti che conterranno i problemi di copertura
+    //è formato da oggetti con le seguenti proprietà: type, departmentName, day, time, required, assigned
 
     // 3) Scorre i 7 giorni della settimana (0..6)
     for (let dayIndex = 0; dayIndex < 7; dayIndex++) {
@@ -60,14 +61,13 @@ export async function verifyGlobalCoverage(weekStartStr) {
         currentDay.setDate(currentDay.getDate() + dayIndex);
         currentDay.setHours(0, 0, 0, 0);
 
-        // Determina il periodo dei requisiti:
         // getDay(): 0=Dom, 1=Lun, ..., 6=Sab
         const dayOfWeek = currentDay.getDay();
 
         // LUN_GIO per Lun->Gio (1..4), VEN_DOM per Ven->Dom (5..6 e 0)
         const period = (dayOfWeek >= 1 && dayOfWeek <= 4) ? 'LUN_GIO' : 'VEN_DOM';
 
-        // 4) Scorre gli slot da 30 minuti: da 00:00 a 23:30 (48 slot)
+        // 4) Scorre gli slot da 30 minuti: da 00:00 a 23:30 (48 slot), perchè ogni giornata è formata da slot di mezz'ora
         // time rappresenta l'ora in formato "float": 9.5 = 09:30
         for (let time = 0; time < 24; time += 0.5) {
             const slotStartHour = time;
@@ -76,21 +76,22 @@ export async function verifyGlobalCoverage(weekStartStr) {
             // 4a) Calcolo del personale richiesto (required) in questo slot
             // required = somma dei personaleMinimo di tutte le fasce (dei reparti)
             // che coprono interamente lo slot in base al periodo (LUN_GIO/VEN_DOM).
-            let required = 0;
+            let required = 0;//inizializza il numero di personale richiesto a 0
+            //con questo ciclo , PER OGNI MEZZ'ORA si SCORRONO TUTTI I REPARTI e SI SOMMA IL PERSONALE RICHIESTO PER OGNI REPARTO IN QUELLA MEZZ'ORA
 
-            for (const r of allReparti) {
+            for (const r of allReparti) {//scorre tutti i reparti
                 // Cerca una fascia applicabile per questo reparto, periodo e slot
-                const fascia = r.fasce.find(f => {
-                    // periodo deve combaciare
+                const fascia = r.fasce.find(f => {//cerca una fascia applicabile per questo reparto, periodo e slot
+                    // periodo deve combaciare(se IN SETTIMANA O WEEKEND)
                     if (f.periodo !== period) return false;
 
                     // Converte "HH:mm" in numeri
-                    const [hStart, mStart] = f.oraInizio.split(':').map(Number);
-                    const [hEnd, mEnd] = f.oraFine.split(':').map(Number);
+                    const [hStart, mStart] = f.oraInizio.split(':').map(Number);//converte l'ora di inizio della fascia in minuti(7:30 -> 7,30)
+                    const [hEnd, mEnd] = f.oraFine.split(':').map(Number);//converte l'ora di fine della fascia in minuti(15:30 -> 15,30)
 
                     // Converte in ore float (es. 9:30 -> 9.5)
-                    const fStart = hStart + mStart / 60;
-                    const fEnd = hEnd + mEnd / 60;
+                    const fStart = hStart + mStart / 60;//converte l'ora di inizio della fascia in ore float(7,30 -> 7.5)
+                    const fEnd = hEnd + mEnd / 60;//converte l'ora di fine della fascia in ore float(15,30 -> 15.5)
 
                     // Logica di copertura della fascia:
                     // la fascia è valida se include INTERAMENTE lo slot:
@@ -98,9 +99,9 @@ export async function verifyGlobalCoverage(weekStartStr) {
                     return fStart <= slotStartHour && fEnd >= slotEndHour;
                 });
 
-                // Se esiste una fascia valida, contribuisce al fabbisogno
+
                 if (fascia) {
-                    required += fascia.personaleMinimo;
+                    required += fascia.personaleMinimo;//aggiunge il personale minimo della fascia al fabbisogno
                 }
             }
 
@@ -108,19 +109,17 @@ export async function verifyGlobalCoverage(weekStartStr) {
             if (required === 0) continue;
 
             // 4b) Calcolo del personale assegnato (assigned) in questo slot
-            // Qui conti quanti turni si sovrappongono allo slot (overlap > 0).
-            // Overlap standard: (startTurno < endSlot) && (endTurno > startSlot)
 
             // Costruisce i timestamp reali dello slot (Date) per confrontarli con i turni
             const slotStartTimestamp = new Date(currentDay);
-            slotStartTimestamp.setHours(
+            slotStartTimestamp.setHours(//assegna l'ora di inizio dello slot
                 Math.floor(slotStartHour),
                 (slotStartHour % 1) * 60,
                 0,
                 0
             );
 
-            const slotEndTimestamp = new Date(currentDay);
+            const slotEndTimestamp = new Date(currentDay);//assegna l'ora di fine dello slot
             slotEndTimestamp.setHours(
                 Math.floor(slotEndHour),
                 (slotEndHour % 1) * 60,
@@ -128,14 +127,10 @@ export async function verifyGlobalCoverage(weekStartStr) {
                 0
             );
 
-            let assigned = 0;
-
+            let assigned = 0;//conta tutti i dipendenti che lavoreranno in quella fascia oraria per il turno di quel giorno
+            //scorre tutti i turni e conta quanti si sovrappongono allo slot(quanti dipendenti lavoreranno in quella fascia oraria per il turno di quel giorno)
             for (const t of allTurni) {
-                // t.oraInizio e t.oraFine sono Date.
-                // Se il turno si sovrappone allo slot, conta 1.
-                // NOTA: così conti il numero di turni sovrapposti, non "persone uniche"
-                // (se per qualche motivo uno stesso utente ha due turni sovrapposti,
-                // lo conteresti due volte).
+                //se il turno si sovrappone allo slot, conta 1(quindi se il dipendente lavorerà in quella fascia oraria, conta 1)
                 if (t.oraInizio < slotEndTimestamp && t.oraFine > slotStartTimestamp) {
                     assigned++;
                 }
@@ -146,15 +141,15 @@ export async function verifyGlobalCoverage(weekStartStr) {
                 // Format HH:mm per start e end dello slot
                 const startStr = `${String(Math.floor(slotStartHour)).padStart(2, '0')}:${String((slotStartHour % 1) * 60).padStart(2, '0')}`;
                 const endStr = `${String(Math.floor(slotEndHour)).padStart(2, '0')}:${String((slotEndHour % 1) * 60).padStart(2, '0')}`;
-
+                //per ogni fascia sottostaffata viene creato un oggetto che viene aggiunto all'array issues
                 issues.push({
-                    day: currentDay.toISOString(), // utile per sort/group
-                    dayLabel: currentDay.toLocaleDateString('it-IT', { weekday: 'long' }),
-                    start: startStr,
-                    end: endStr,
-                    required,
-                    assigned,
-                    missing: required - assigned
+                    day: currentDay.toISOString(), // utile per sort/group perchè è una stringa
+                    dayLabel: currentDay.toLocaleDateString('it-IT', { weekday: 'long' }), // utile per visualizzare il giorno
+                    start: startStr, // ora di inizio della fascia
+                    end: endStr, // ora di fine della fascia
+                    required, // personale richiesto
+                    assigned, // personale assegnato
+                    missing: required - assigned // personale mancante
                 });
             }
         }
