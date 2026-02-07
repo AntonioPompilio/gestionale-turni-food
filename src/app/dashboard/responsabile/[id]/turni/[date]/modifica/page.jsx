@@ -12,6 +12,7 @@ export default async function Page({ params }) {
     const session = await verifySession();
 
     // 2) Parametri route (es. /dashboard/responsabile/[id]/turni/[date]/modifica)
+    // Nota: spesso params non richiede await, ma non rompe.
     const { id, date } = await params;
 
     // 3) Validazione base della data (se invalida -> 404)
@@ -20,14 +21,14 @@ export default async function Page({ params }) {
         notFound();
     }
 
-    // 4) Recupero dati:
+    //  4) Recupero dati:
     // - elenco dipendenti con turni e sottoturni del giorno
     const employees = await fetchDailyShifts(date);
 
     // - elenco reparti per la selezione (usata nella modale dell’editor)
     const departments = await fetchDepartments();
 
-    // 5) Render UI pagina + editor
+    // 6) Render UI pagina + editor
     return (
         <main className="w-full">
             <div className="flex items-center justify-between mb-6">
