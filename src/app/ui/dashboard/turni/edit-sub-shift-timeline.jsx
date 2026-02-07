@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';//useMemo per memorizzare i dati e non ricalcolarli ad ogni render
 import { format, differenceInMinutes, addMinutes, startOfDay } from 'date-fns';
 import { saveSubShift, deleteSubShift } from '@/app/lib/subshift-actions';
 
 export default function EditSubShiftTimeline({ date, initialEmployees, departments, responsableId }) {
     // -------------------------------------------------------------------------
-    // 1) CALCOLO SLOT (timeline a step di 30 minuti)
+    // 1) CALCOLO SLOT (timeline a step di 30 minuti), per ASSEGNARE LA LINEA DEGLI ORARI IN MANIERA DINAMICA
     // - trova l'orario minimo e massimo tra tutti i turni del giorno
     // - crea un array di Date: [start, start+30m, start+60m, ...]
     // -------------------------------------------------------------------------
@@ -14,10 +14,7 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
         let minTime = 24 * 60; // minuti minimi (inizialmente 24h)
         let maxTime = 0;       // minuti massimi
 
-        // Se non ci sono dipendenti, usa un range standard
-        if (initialEmployees.length === 0) {
-            return { startHour: 8, endHour: 20, slots: [] };
-        }
+
 
         // Scorre tutti i turni per trovare l'ora di inizio e fine turno, per costruire il range orario dei turni dinamicamente
         initialEmployees.forEach(emp => {
@@ -47,7 +44,7 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
         const baseDate = startOfDay(new Date(date)); // 00:00 del giorno
         baseDate.setHours(startH, 0, 0, 0);          // imposta l'ora di inizio timeline
 
-        const totalMinutes = (endH - startH) * 60;
+        const totalMinutes = (endH - startH) * 60; //calcola il numero totale di minuti tra l'ora di inizio e l'ora di fine
         const totalSlots = totalMinutes / 30; // slot da 30 minuti
 
         // <= per includere anche l'ultima "tacca" (utile per i calcoli percentuali)
@@ -60,7 +57,7 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
 
     // -------------------------------------------------------------------------
     // 2) STATE
-    // selection: definisce l'intervallo selezionato (inizio/fine) per creare il sottoturno
+    // selection: definisce l'intervallo selezionato (inizio/fine) per creare il sottoturno e il metodo associato per gestire la selezione
     // modalOpen: apertura modale
     // modalData: dati del form modale (tipo, reparto, note)
     // errorMsg: messaggi di errore (validazioni)
@@ -120,8 +117,8 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
         const effectiveEnd = addMinutes(actualEnd, 30);
 
         // Recupera il turno padre e i sottoturni per fare controlli (bounds + overlap)
-        const emp = initialEmployees.find(e => e.idUtente === empId);
-        const shift = emp.turni.find(t => t.idTurno === parentTurnoId);
+        const emp = initialEmployees.find(e => e.idUtente === empId);//trova il dipendente
+        const shift = emp.turni.find(t => t.idTurno === parentTurnoId);//trova il turno padre
 
         // Controllo: la selezione deve stare dentro oraInizio/oraFine del turno padre
         if (actualStart < new Date(shift.oraInizio) || effectiveEnd > new Date(shift.oraFine)) {
@@ -131,7 +128,7 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
         }
 
         // Se tutto ok, salva selezione completa e apre modale
-        setSelection({
+        setSelection({//setto il sottoturno selezionato per l'employee
             empId,
             startSlot: actualStart,
             endSlot: effectiveEnd,
@@ -139,7 +136,7 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
         });
 
         setModalOpen(true);
-        setModalData({ tipo: 'LAVORO', idReparto: '', note: '' });
+        setModalData({ tipo: 'LAVORO', idReparto: '', note: '' });//imposta i dati del form modale
     };
 
     // -------------------------------------------------------------------------
@@ -150,7 +147,7 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
     const handleSave = async () => {
         if (!selection) return;
 
-        setIsSaving(true);
+        setIsSaving(true);//imposta lo stato di salvataggio
 
         const formData = new FormData();
         formData.append('idTurno', selection.idTurno);
@@ -158,24 +155,24 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
         formData.append('oraInizio', selection.startSlot.toISOString());
         formData.append('oraFine', selection.endSlot.toISOString());
 
-        if (modalData.note) formData.append('note', modalData.note);
+        if (modalData.note) formData.append('note', modalData.note);//Se ci sono note le aggiunge
 
         // idReparto richiesto solo se tipo=LAVORO
         if (modalData.tipo === 'LAVORO' && modalData.idReparto) {
             formData.append('idReparto', modalData.idReparto);
         }
 
-        const res = await saveSubShift(null, formData);
+        const res = await saveSubShift(null, formData);//chiama la server action saveSubShift
 
-        setIsSaving(false);
+        setIsSaving(false);//imposta lo stato di salvataggio
 
         if (res.success) {
             // Chiude modale e reset selezione.
-            // NOTA: la UI si aggiornerà perché sul server fai revalidatePath.
+            //  la UI si aggiornerà perché sul server faremo revalidatePath nella server action
             setModalOpen(false);
             setSelection(null);
         } else {
-            setErrorMsg(res.message);
+            setErrorMsg(res.message);//imposta il messaggio di errore
         }
     };
 
@@ -185,9 +182,9 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
     const handleDelete = async (subId) => {
         if (!confirm('Eliminare questo sottoturno?')) return;
 
-        setIsSaving(true);
-        await deleteSubShift(subId, responsableId);
-        setIsSaving(false);
+        setIsSaving(true);//imposta lo stato di salvataggio
+        await deleteSubShift(subId, responsableId);//chiama la server action deleteSubShift
+        setIsSaving(false);//imposta lo stato di salvataggio
     };
 
     // -------------------------------------------------------------------------
@@ -219,14 +216,14 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
     // -------------------------------------------------------------------------
     return (
         <div className="w-full relative">
-            {/* Messaggio di errore */}
+            {/* Se c’è un errore (errorMsg), mostra un riquadro rosso con il messaggio; cliccando sulla X a destra, l’errore viene cancellato e il riquadro sparisce*/}
             {errorMsg && (
                 <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative">
                     {errorMsg}
                     <span
                         className="absolute top-0 bottom-0 right-0 px-4 py-3"
                         onClick={() => setErrorMsg('')}
-                    > {/*disegna la piccola x per eliminare i turni */}
+                    >
                         <svg className="fill-current h-6 w-6 text-red-500" role="button" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
                             <title>Close</title>
                             <path d="M14.348 14.849a1.2 1.2 0 0 1-1.697 0L10 11.819l-2.651 3.029a1.2 1.2 0 1 1-1.697-1.697l2.758-3.15-2.759-3.152a1.2 1.2 0 1 1 1.697-1.697L10 8.183l2.651-3.031a1.2 1.2 0 1 1 1.697 1.697l-2.758 3.152 2.758 3.15a1.2 1.2 0 0 1 0 1.698z" />
@@ -257,7 +254,7 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
                     </thead>
 
                     <tbody>
-                        {initialEmployees.map(emp => (
+                        {initialEmployees.map(emp => (//stampo tutti i dipendenti che lavorano quel giorno
                             <tr key={emp.idUtente} className="hover:bg-gray-50">
                                 {/* nome dipendente sticky */}
                                 <td className="sticky left-0 z-30 bg-white border-b border-r border-gray-300 px-4 py-3 font-medium text-gray-900 text-sm whitespace-nowrap">
@@ -304,18 +301,18 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
                                             }
 
                                             // Renderizza i gap come blocchi grigi
-                                            return gaps.map((gap, gIdx) => {
-                                                const timelineStart = slots[0];
-                                                const timelineEnd = slots[slots.length - 1];
-                                                const totalDuration = differenceInMinutes(timelineEnd, timelineStart);
+                                            return gaps.map((gap, gIdx) => {//disegna i gap come blocchi grigi
+                                                const timelineStart = slots[0];//primo slot
+                                                const timelineEnd = slots[slots.length - 1];//ultimo slot
+                                                const totalDuration = differenceInMinutes(timelineEnd, timelineStart);//durata totale
 
-                                                const startOffset = differenceInMinutes(gap.start, timelineStart);
-                                                const duration = differenceInMinutes(gap.end, gap.start);
+                                                const startOffset = differenceInMinutes(gap.start, timelineStart);//offset del gap
+                                                const duration = differenceInMinutes(gap.end, gap.start);//durata del gap
 
                                                 if (duration <= 0) return null;
 
-                                                const leftPct = (startOffset / totalDuration) * 100;
-                                                const widthPct = (duration / totalDuration) * 100;
+                                                const leftPct = (startOffset / totalDuration) * 100;//percentuale di partenza
+                                                const widthPct = (duration / totalDuration) * 100;//percentuale di larghezza
 
                                                 return (
                                                     <div
@@ -352,13 +349,13 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
                                                     <div
                                                         key={i}
                                                         className={`flex-1 border-r border-gray-100 h-full transition-colors ${!isClickable
-                                                            ? 'bg-gray-100 bg-opacity-50 cursor-not-allowed'
-                                                            : 'cursor-crosshair hover:bg-blue-50 hover:bg-opacity-50'
-                                                            } ${isSelected ? '!bg-blue-300 !bg-opacity-50' : ''}`}
+                                                            ? 'bg-gray-100 bg-opacity-50 cursor-not-allowed'//rende non cliccabili gli slot che non sono coperti da turni
+                                                            : 'cursor-crosshair hover:bg-blue-50 hover:bg-opacity-50'//cambia il cursore e assegna sfumatura azzurra allo slot cliccato(all'hover)
+                                                            } ${isSelected ? '!bg-blue-300 !bg-opacity-50' : ''}`}//da sfondo azzurro allo slot cliccato
                                                         onClick={() =>
-                                                            isClickable && handleSlotClick(emp.idUtente, slot, shift.idTurno)
+                                                            isClickable && handleSlotClick(emp.idUtente, slot, shift.idTurno)//gestisce il click sullo slot
                                                         }
-                                                        title={isClickable ? format(slot, 'HH:mm') : ''}
+                                                        title={isClickable ? format(slot, 'HH:mm') : ''}//mostra l'ora dello slot cliccato
                                                     />
                                                 );
                                             })}
@@ -367,26 +364,27 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
                                         {/* ------------------ Layer 2: BLOCCHI SOTTOTURNI ESISTENTI ------------------ */}
                                         {emp.turni.map(turno =>
                                             turno.sottoturni.map(sub => {
-                                                const sDate = new Date(sub.oraInizio);
-                                                const eDate = new Date(sub.oraFine);
+                                                const sDate = new Date(sub.oraInizio);//data di inizio del sottoturno
+                                                const eDate = new Date(sub.oraFine);//data di fine del sottoturno
 
-                                                const timelineStart = slots[0];
-                                                const timelineEnd = slots[slots.length - 1];
+                                                const timelineStart = slots[0];//data di inizio della timeline
+                                                const timelineEnd = slots[slots.length - 1];//data di fine della timeline
 
-                                                const totalDuration = differenceInMinutes(timelineEnd, timelineStart);
-                                                const startOffset = differenceInMinutes(sDate, timelineStart);
-                                                const duration = differenceInMinutes(eDate, sDate);
+                                                const totalDuration = differenceInMinutes(timelineEnd, timelineStart);//durata totale della timeline
+                                                const startOffset = differenceInMinutes(sDate, timelineStart);//offset di inizio del sottoturno
+                                                const duration = differenceInMinutes(eDate, sDate);//durata del sottoturno
 
-                                                const leftPct = (startOffset / totalDuration) * 100;
-                                                const widthPct = (duration / totalDuration) * 100;
+                                                const leftPct = (startOffset / totalDuration) * 100;//percentuale di inizio del sottoturno
+                                                const widthPct = (duration / totalDuration) * 100;//percentuale di durata del sottoturno
 
                                                 return (
                                                     <div
                                                         key={sub.idSottoturno}
-                                                        className={`absolute top-2 bottom-2 rounded-sm text-xs flex items-center justify-between overflow-hidden px-1 shadow-sm ${getBlockColor(sub)} z-20 pointer-events-none group`}
-                                                        style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                                                        className={`absolute top-2 bottom-2 rounded-sm text-xs flex items-center justify-between overflow-hidden px-1 shadow-sm ${getBlockColor(sub)} z-20 pointer-events-none group`}//colore del blocco del sottoturno
+                                                        style={{ left: `${leftPct}%`, width: `${widthPct}%` }}//posizione e larghezza del blocco del sottoturno
                                                         title="Sottoturno"
                                                     >
+                                                        {/* se il sottoturno è una pausa, mostra "pausa", altrimenti mostra il reparto , truncate taglia il testo se è troppo corto*/}
                                                         <span className="truncate flex-1">
                                                             {sub.tipo === 'PAUSA' ? 'pausa' : (sub.note || sub.reparto?.nome)}
                                                         </span>
@@ -394,12 +392,13 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
                                                         {/* Delete button - visibile sempre o on hover, ma deve essere cliccabile (pointer-events-auto) */}
                                                         <button
                                                             onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                handleDelete(sub.idSottoturno);
+                                                                e.stopPropagation();//ferma la propagazione dell'evento, in modo che il click non venga gestito dal layer sottostante(in questo caso selezionerebbe uno slot)
+                                                                handleDelete(sub.idSottoturno);//gestisce il click sul pulsante di eliminazione
                                                             }}
                                                             className="ml-1 text-white hover:text-red-200 pointer-events-auto opacity-0 group-hover:opacity-100 transition-opacity"
                                                             title="Elimina"
                                                         >
+                                                            {/* icona di eliminazione */}
                                                             <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                                                             </svg>
@@ -426,7 +425,7 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
                 >
                     {/* Backdrop: clic -> chiude modale */}
                     <div
-                        className="fixed inset-0 bg-gray-500 bg-opacity-75 backdrop-blur-sm transition-opacity"
+                        className="fixed inset-0 backdrop-blur-sm transition-opacity"
                         aria-hidden="true"
                         onClick={() => setModalOpen(false)}
                     />
