@@ -1,13 +1,13 @@
 'use client';
 
-import { toggleDepartmentStatus } from '@/app/lib/action';
-import { useActionState, useState, useEffect } from 'react';
-import { PowerIcon } from '@heroicons/react/24/outline';
+import { toggleDepartmentStatus } from '@/app/lib/action';//server action per attivare/disattivare un reparto
+import { useActionState, useState, useEffect } from 'react';//useActionState per gestire lo stato dell'azione, useState per gestire lo stato del componente, useEffect per gestire gli effetti collaterali
+import { PowerIcon } from '@heroicons/react/24/outline';//icona per attivare/disattivare un reparto
 
 export function ToggleDepartmentButton({ id, responsabileId, status }) {
-    const [showConfirm, setShowConfirm] = useState(false);
+    const [showConfirm, setShowConfirm] = useState(false);//state per gestire la visualizzazione del popup di conferma
 
-    // Bindiamo sia l'ID del reparto che l'ID del responsabile (per il redirect)
+    // Bindiamo sia l'ID del reparto che l'ID del responsabile (per il redirect)[USO BIND PERCHE' NON POSSO PASSARE ID COME PARAMETRI]
     const [errorMessage, formAction] = useActionState(toggleDepartmentStatus.bind(null, id, responsabileId), null);
 
     const isAttivo = status === 'ATTIVO';
@@ -18,14 +18,14 @@ export function ToggleDepartmentButton({ id, responsabileId, status }) {
     const buttonStyle = isAttivo
         ? "p-2 rounded-md hover:bg-red-50 text-gray-500 hover:text-red-600 transition-colors"
         : "p-2 rounded-md hover:bg-green-50 text-gray-500 hover:text-green-600 transition-colors";
-
+    //use effect per chiudere il popup di conferma quando lo stato del reparto cambia
     useEffect(() => {
         setShowConfirm(false);
     }, [status]);
 
     const handleToggle = (e) => {
-        e.preventDefault();
-        setShowConfirm(true);
+        e.preventDefault();//impedisce il refresh della pagina
+        setShowConfirm(true);//mostra il popup di conferma
     };
 
     return (
@@ -37,7 +37,7 @@ export function ToggleDepartmentButton({ id, responsabileId, status }) {
             >
                 <PowerIcon className="w-5 h-5" />
             </button>
-
+            {/* popup di conferma , in base allo stato del reparto cambia il messaggio e il colore del bottone della modale*/}
             {showConfirm && (
                 <div className="fixed inset-0 bg-gray-600/50 backdrop-blur-sm overflow-y-auto h-full w-full flex items-center justify-center z-50">
                     <div className="bg-white p-5 rounded-lg shadow-xl max-w-sm mx-auto">

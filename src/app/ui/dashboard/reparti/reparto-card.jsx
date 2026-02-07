@@ -1,6 +1,6 @@
 // Import delle icone Heroicons (outline) usate nella card
 import { ClockIcon, PencilIcon } from '@heroicons/react/24/outline';
-import { ToggleDepartmentButton } from './buttons';
+import { ToggleDepartmentButton } from './buttons';//import del bottone per attivare/disattivare un reparto
 
 // Link di Next.js per navigazione client-side (senza refresh pagina)
 import Link from 'next/link';
@@ -18,8 +18,8 @@ export default function RepartoCard({ reparto, responsabileId }) {
         // Contenitore principale della card con stile Tailwind:
         // Se inattivo visualizza stile "disabilitato"
         <div className={`rounded-xl p-6 shadow-sm border transition-shadow ${isInactive
-                ? 'bg-gray-100 border-gray-200'
-                : 'bg-white border-gray-100 hover:shadow-md'
+            ? 'bg-gray-100 border-gray-200'//stile se reparto inattivo
+            : 'bg-white border-gray-100 hover:shadow-md'//stile se reparto attivo
             }`}>
 
             {/* Header: titolo reparto + bottoni azione */}
@@ -32,12 +32,12 @@ export default function RepartoCard({ reparto, responsabileId }) {
                 {/* Azioni: Modifica (Link) + Toggle Status */}
                 <div className="flex gap-2">
 
-                    {/* LINK "Modifica": non disabilitiamo la modifica, ma potrebbe aver senso visualizzarla diversamente */}
+                    {/* LINK "Modifica":ha uno stile leggermente diverso se il reparto è inattivo, ma è comunque possibile modificarne il personale minimo per fascia oraria*/}
                     <Link
                         href={`/dashboard/responsabile/${responsabileId}/reparti/${reparto.idReparto}/edit`}
                         className={`p-2 rounded-md transition-colors ${isInactive
-                                ? 'text-gray-400 hover:bg-gray-200 hover:text-gray-600'
-                                : 'text-gray-500 hover:bg-gray-100 hover:text-blue-600'
+                            ? 'text-gray-400 hover:bg-gray-200 hover:text-gray-600'
+                            : 'text-gray-500 hover:bg-gray-100 hover:text-blue-600'
                             }`}
                         title="Modifica"
                     >

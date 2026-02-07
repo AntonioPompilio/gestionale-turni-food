@@ -14,26 +14,15 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 /**
- * Pagina server component (async) che:
+ * Pagina server component  che:
  * - legge i parametri dinamici dalla route (id responsabile e repartoId)
  * - fa query Prisma per prendere il reparto e le fasce associate
  * - se non esiste -> 404
  * - renderizza il form di edit passandogli i dati
  */
 export default async function Page({ params }) {
-    /**
-     * params contiene i segmenti dinamici della route.
-     * Esempio route:
-     * /dashboard/responsabile/[id]/reparti/[repartoId]/edit
-     *
-     * quindi params dovrebbe contenere:
-     * - id: id del responsabile
-     * - repartoId: id del reparto
-     *
-     * NOTA: in molti esempi Next.js si usa:
-     * const { id, repartoId } = params;
-     * Qui tu fai `await params;` — di solito params non è una Promise.
-     * Se ti funziona ok, ma se vuoi essere "standard" rimuovi l'await.
+    /*
+     * params contiene i segmenti dinamici della route(in questo caso id del responsabile e repartoId)
      */
     const { id, repartoId } = await params;
 
