@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { updateDepartment } from '@/app/lib/action';
 
 export default function EditForm({ reparto, responsabileId }) {
-    // state: contiene eventuale messaggio (es. errore o successo) e un oggetto errors (non usato qui, ma pronto)
+    // state: contiene eventuale messaggio (es. errore o successo) e un oggetto errors (al momento non viene usato)
     const [state, setState] = useState({ message: null, errors: {} });
 
     // fasce: array di "fasce orarie" del reparto.
@@ -48,7 +48,7 @@ export default function EditForm({ reparto, responsabileId }) {
      * 5) se la action ritorna un message, lo mostra
      */
     const handleSubmit = async (e) => {
-        e.preventDefault();
+        e.preventDefault();//blocca il refresh della pagina
 
         // Validazione: ogni fascia deve avere personaleMinimo >= 1
         for (const fascia of fasce) {
@@ -61,10 +61,10 @@ export default function EditForm({ reparto, responsabileId }) {
         // Crei un FormData per inviare i dati alla server action
         const formData = new FormData();
 
-        // Inserisci le fasce come stringa JSON dentro formData
+        // Inserisci le fasce come stringa JSON dentro formData 
         formData.append('fasce_json', JSON.stringify(fasce));
 
-        // Chiami la server action: aggiornamento reparto e fasce
+        // Chiami la server action: aggiornamento reparto e fasce(state indica il precedente stato del form)
         const result = await updateDepartment(reparto.idReparto, responsabileId, state, formData);
 
         // Se la action ritorna un messaggio (errore/successo), lo mostri nell'alert
@@ -123,9 +123,7 @@ export default function EditForm({ reparto, responsabileId }) {
 
                     <div className="space-y-3">
                         {fasceLungio.map((f) => {
-                            // IMPORTANTE:
-                            // f è un elemento filtrato (fasceLungio), ma tu vuoi aggiornare l'array originale "fasce".
-                            // Quindi trovi l'indice "vero" dentro fasce tramite idFascia.
+                            //per trovare l'indice della fascia selezionata di cui vogliamo modificare il personale minimo
                             const mainIndex = fasce.findIndex(x => x.idFascia === f.idFascia);
 
                             return (
@@ -184,7 +182,7 @@ export default function EditForm({ reparto, responsabileId }) {
                                         {f.oraInizio} - {f.oraFine}
                                     </div>
 
-                                    {/* Input personale minimo */}
+                                    {/* Input personale minimo(tracking-wide crea uno spazio tra le lettere,whitespace-nowrap impedisce che vada a capo) */}
                                     <div className="flex items-center gap-3">
                                         <label className="text-xs text-gray-500 font-medium uppercase tracking-wide whitespace-nowrap">
                                             Pers. Minimo
