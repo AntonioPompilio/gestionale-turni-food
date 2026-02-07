@@ -12,20 +12,9 @@ export default async function Page({ params }) {
     const session = await verifySession();
 
     // 2) Estrae params dalla route (es. /dashboard/responsabile/[id]/turni/[date])
-    // Nota: di solito params non serve await, ma non rompe.
     const { id, date } = await params;
 
-    // 3) Controllo accessi:
-    // - devi essere loggato
-    // - devi avere ruolo RESPONSABILE
-    // - devi essere lo stesso responsabile della pagina (session.userId === id)
-    //
-    // ATTENZIONE: il redirect è commentato, quindi al momento la pagina NON blocca davvero.
-    if (!session || session.role !== 'RESPONSABILE' || session.userId !== id) {
-        // redirect('/'); // se lo attivi, manda fuori chi non è autorizzato
-    }
-
-    // 4) Validazione base della data:
+    // 3) Validazione base della data:
     // converte "date" in Date e controlla che sia valida
     const dateObj = new Date(date);
 
@@ -34,11 +23,11 @@ export default async function Page({ params }) {
         notFound();
     }
 
-    // 5) Recupera i turni del giorno (lista dipendenti con i loro turni giornalieri)
-    // Qui passi "date" (stringa) alla tua funzione data layer
+    // 4) Recupera i turni del giorno (lista dipendenti con i loro turni giornalieri)
+    // Qui passi "date" (stringa) alla server
     const employees = await fetchDailyShifts(date);
 
-    // 6) Render UI: titolo, link indietro, pulsante modifica e timeline
+    // 5) Render UI: titolo, link indietro, pulsante modifica e timeline
     return (
         <main className="w-full">
             <div className="flex items-center justify-between mb-6">
@@ -46,7 +35,7 @@ export default async function Page({ params }) {
                     {/* Link per tornare alla vista settimanale mantenendo la stessa data */}
                     <Link
                         href={`/dashboard/responsabile/${id}/turni?date=${date}`}
-                        className="text-blue-600 hover:text-blue-800 text-sm mb-2 inline-block font-medium"
+                        className="text-blue-600 hover:text-blue-800  mb-2 inline-block font-medium"
                     >
                         &larr; Torna ai Turni Settimanali
                     </Link>
