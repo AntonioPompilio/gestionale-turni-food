@@ -1,28 +1,34 @@
-
+// importiamo le funzioni fetchFutureAbsenceRequests e fetchPastAbsenceRequests
 import { fetchFutureAbsenceRequests, fetchPastAbsenceRequests } from '@/app/lib/data';
+// importiamo il componente AbsenceTable che ci permette di visualizzare le richieste di assenza
 import AbsenceTable from '@/app/ui/dashboard/assenze/table';
+// importiamo il componente StatusFilter che ci permette di filtrare le richieste di assenza
 import StatusFilter from '@/app/ui/dashboard/assenze/status-filter';
+// importiamo la funzione verifySession che ci permette di verificare la sessione
 import { verifySession } from '@/app/lib/session';
 
+// definiamo il titolo della pagina
 export const metadata = {
     title: 'Richieste Assenza | Gestionale Turni',
 };
 
 export default async function Page({ params, searchParams }) {
-    // 1. Verify User Session & Role
+    // 1. Verifica sessione e ruoli
     const session = await verifySession();
     const { id } = await params;
 
-    // Security check
+    // Controllo sessione e ruoli
     if (!session || session.role !== 'RESPONSABILE' || session.userId !== id) {
         // redirect('/'); 
     }
 
-    // 2. Get Filter from URL
+    // 2. Recupero filtro
     const sp = await searchParams;
     const statusFilter = sp?.status || 'Tutte';
 
-    // 3. Fetch Data (Future & Past)
+    // 3. Recupero richieste
+    // fetchFutureAbsenceRequests e fetchPastAbsenceRequests sono funzioni asincrone che recupero le richieste di assenza future e passate
+    // Promise.all permette di eseguire le due chiamate in parallelo
     const [futureRequests, pastRequests] = await Promise.all([
         fetchFutureAbsenceRequests(statusFilter),
         fetchPastAbsenceRequests()
