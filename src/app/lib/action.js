@@ -340,7 +340,7 @@ export async function toggleDepartmentStatus(idReparto, responsabileId) {
     revalidatePath(`/dashboard/responsabile/${session.userId}/reparti`);//aggiorna la pagina
 }
 
-// US7: Creazione manuale turni (Salvataggio)
+// US7: Creazione manuale turni (Salvataggio), shiftsData è un oggetto che contiene i dati dei turni, weekStartStr è la data di inizio della settimana
 export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr) {//prende in input l'id del responsabile, i dati dei turni e la data di inizio della settimana
     const session = await verifySession();//verifico che l'utente sia loggato e che sia un responsabile
     if (!session || session.role !== 'RESPONSABILE') {//se l'utente non è loggato o non è un responsabile
@@ -350,7 +350,7 @@ export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr)
     //  struttura dei dati dei turni: { userId: { 'YYYY-MM-DD': { start: 'HH:mm', end: 'HH:mm' } } }
     //  data di inizio della settimana: ISO string della settimana (Lunedì)
 
-    try {//inizia la transazione
+    try {//inizia la transazione,tx rappresenta l'insieme delle operazioni che verranno eseguite in modo atomico(transazione)
         await prisma.$transaction(async (tx) => {
 
             // Iteriamo sui dati ricevuti
@@ -420,26 +420,14 @@ export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr)
                             }
                         });
                     } else {
-                        //per impedire di modificare i turni già pubblicati
-                        if (schedule.stato === 'PUBBLICATA') {
-
-                            throw new Error(`Impossibile modificare i turni del ${dateStr} perché sono stati PUBBLICATI.`);
-                        }
-
-                        // Check 2: Date passate (Read-Only), in modo tale che le date passate al giorno attuale siano in sola lettura
-                        // Calcoliamo "oggi" (start of day)
+                        // Determiniamo "oggi" (inizio giornata) per il controllo sulle date passate
                         const today = new Date();
                         today.setHours(0, 0, 0, 0);
-                        const scheduleDate = new Date(dateObj); // dateObj è già Date, ma assicuriamoci
+                        const scheduleDate = new Date(dateObj);
                         scheduleDate.setHours(0, 0, 0, 0);
 
-                        // Se esiste ed è BOZZA, assicuriamoci che resti BOZZA o la aggiorniamo se necessario
-                        if (schedule.stato !== 'BOZZA') {
-                            await tx.scheduleGiornaliera.update({
-                                where: { idSchedule: schedule.idSchedule },
-                                data: { stato: 'BOZZA' }
-                            });
-                        }
+
+
                     }
 
                     // 2. Gestione del Turno
@@ -475,6 +463,11 @@ export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr)
                                 oraFine: endDateTime
                             }
                         });
+
+                        // 3. Invariante Sottoturni: Se riduco il turno, devo tagliare/rimuovere i sottoturni in eccesso per mantenere la coerenza
+                        await enforceSubshiftConsistency(tx, existingTurno.idTurno, startDateTime, endDateTime);
+
+
                     } else {
                         await tx.turno.create({
                             data: {
@@ -663,3 +656,57 @@ export async function generateWeeklyShiftsAction(weekStartStr, pendingAbsenceDec
     }
 }
 
+
+// Helper per garantire che i sottoturni stiano dentro il turno (Invariante)
+/**
+ * Controlla e corregge i sottoturni associati a un turno.
+ * Se un sottoturno esce dai nuovi limiti del turno (newStart, newEnd):
+ * - Se è completamente fuori -> DELETE
+ * - Se è parzialmente fuori -> CLAMP (taglio) ai nuovi limiti
+ * - Se dopo il taglio è invalido -> DELETE
+ */
+//tx rappresenta l'insieme delle operazioni che verranno eseguite in modo atomico(transazione)
+async function enforceSubshiftConsistency(tx, idTurno, newStart, newEnd) {
+    // Recupera tutti i sottoturni del turno
+    const subshifts = await tx.sottoturno.findMany({
+        where: { idTurno: idTurno }
+    });
+
+    for (const sub of subshifts) {
+        // Date oggetti per i confronti
+        const subStart = new Date(sub.oraInizio);
+        const subEnd = new Date(sub.oraFine);
+
+        // 1. Caso: Completamente fuori
+        // Fuori se finisce prima dell'inizio turno OPPURE inizia dopo la fine turno
+        if (subEnd <= newStart || subStart >= newEnd) {
+            await tx.sottoturno.delete({ where: { idSottoturno: sub.idSottoturno } });
+            continue;
+        }
+
+        // 2. Calcolo intersezioni (Clamp)
+        // La nuova partenza è il massimo tra inizio sottoturno e inizio turno
+        const clampedStart = subStart < newStart ? newStart : subStart;
+        // La nuova fine è il minimo tra fine sottoturno e fine turno
+        const clampedEnd = subEnd > newEnd ? newEnd : subEnd;
+
+        // 3. Verifica validità post-clamp
+        // Se dopo il taglio l'intervallo è nullo o negativo (es. start == end), elimino
+        if (clampedEnd <= clampedStart) {
+            await tx.sottoturno.delete({ where: { idSottoturno: sub.idSottoturno } });
+            continue;
+        }
+
+        // 4. Update se necessario
+        // Se gli orari sono cambiati, aggiorno il DB
+        if (subStart.getTime() !== clampedStart.getTime() || subEnd.getTime() !== clampedEnd.getTime()) {
+            await tx.sottoturno.update({
+                where: { idSottoturno: sub.idSottoturno },
+                data: {
+                    oraInizio: clampedStart,
+                    oraFine: clampedEnd
+                }
+            });
+        }
+    }
+}
