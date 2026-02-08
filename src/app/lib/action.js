@@ -475,6 +475,11 @@ export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr)
                                 oraFine: endDateTime
                             }
                         });
+
+                        // 3. Invariante Sottoturni: Se riduco il turno, devo tagliare/rimuovere i sottoturni in eccesso per mantenere la coerenza
+                        await enforceSubshiftConsistency(tx, existingTurno.idTurno, startDateTime, endDateTime);
+
+
                     } else {
                         await tx.turno.create({
                             data: {
@@ -663,3 +668,56 @@ export async function generateWeeklyShiftsAction(weekStartStr, pendingAbsenceDec
     }
 }
 
+
+// Helper per garantire che i sottoturni stiano dentro il turno (Invariante)
+/**
+ * Controlla e corregge i sottoturni associati a un turno.
+ * Se un sottoturno esce dai nuovi limiti del turno (newStart, newEnd):
+ * - Se è completamente fuori -> DELETE
+ * - Se è parzialmente fuori -> CLAMP (taglio) ai nuovi limiti
+ * - Se dopo il taglio è invalido -> DELETE
+ */
+async function enforceSubshiftConsistency(tx, idTurno, newStart, newEnd) {
+    // Recupera tutti i sottoturni del turno
+    const subshifts = await tx.sottoturno.findMany({
+        where: { idTurno: idTurno }
+    });
+
+    for (const sub of subshifts) {
+        // Date oggetti per i confronti
+        const subStart = new Date(sub.oraInizio);
+        const subEnd = new Date(sub.oraFine);
+
+        // 1. Caso: Completamente fuori
+        // Fuori se finisce prima dell'inizio turno OPPURE inizia dopo la fine turno
+        if (subEnd <= newStart || subStart >= newEnd) {
+            await tx.sottoturno.delete({ where: { idSottoturno: sub.idSottoturno } });
+            continue;
+        }
+
+        // 2. Calcolo intersezioni (Clamp)
+        // La nuova partenza è il massimo tra inizio sottoturno e inizio turno
+        const clampedStart = subStart < newStart ? newStart : subStart;
+        // La nuova fine è il minimo tra fine sottoturno e fine turno
+        const clampedEnd = subEnd > newEnd ? newEnd : subEnd;
+
+        // 3. Verifica validità post-clamp
+        // Se dopo il taglio l'intervallo è nullo o negativo (es. start == end), elimino
+        if (clampedEnd <= clampedStart) {
+            await tx.sottoturno.delete({ where: { idSottoturno: sub.idSottoturno } });
+            continue;
+        }
+
+        // 4. Update se necessario
+        // Se gli orari sono cambiati, aggiorno il DB
+        if (subStart.getTime() !== clampedStart.getTime() || subEnd.getTime() !== clampedEnd.getTime()) {
+            await tx.sottoturno.update({
+                where: { idSottoturno: sub.idSottoturno },
+                data: {
+                    oraInizio: clampedStart,
+                    oraFine: clampedEnd
+                }
+            });
+        }
+    }
+}
