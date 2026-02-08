@@ -340,7 +340,7 @@ export async function toggleDepartmentStatus(idReparto, responsabileId) {
     revalidatePath(`/dashboard/responsabile/${session.userId}/reparti`);//aggiorna la pagina
 }
 
-// US7: Creazione manuale turni (Salvataggio)
+// US7: Creazione manuale turni (Salvataggio), shiftsData è un oggetto che contiene i dati dei turni, weekStartStr è la data di inizio della settimana
 export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr) {//prende in input l'id del responsabile, i dati dei turni e la data di inizio della settimana
     const session = await verifySession();//verifico che l'utente sia loggato e che sia un responsabile
     if (!session || session.role !== 'RESPONSABILE') {//se l'utente non è loggato o non è un responsabile
@@ -350,7 +350,7 @@ export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr)
     //  struttura dei dati dei turni: { userId: { 'YYYY-MM-DD': { start: 'HH:mm', end: 'HH:mm' } } }
     //  data di inizio della settimana: ISO string della settimana (Lunedì)
 
-    try {//inizia la transazione
+    try {//inizia la transazione,tx rappresenta l'insieme delle operazioni che verranno eseguite in modo atomico(transazione)
         await prisma.$transaction(async (tx) => {
 
             // Iteriamo sui dati ricevuti
@@ -420,26 +420,14 @@ export async function saveWeeklyShifts(responsabileId, shiftsData, weekStartStr)
                             }
                         });
                     } else {
-                        //per impedire di modificare i turni già pubblicati
-                        if (schedule.stato === 'PUBBLICATA') {
-
-                            throw new Error(`Impossibile modificare i turni del ${dateStr} perché sono stati PUBBLICATI.`);
-                        }
-
-                        // Check 2: Date passate (Read-Only), in modo tale che le date passate al giorno attuale siano in sola lettura
-                        // Calcoliamo "oggi" (start of day)
+                        // Determiniamo "oggi" (inizio giornata) per il controllo sulle date passate
                         const today = new Date();
                         today.setHours(0, 0, 0, 0);
-                        const scheduleDate = new Date(dateObj); // dateObj è già Date, ma assicuriamoci
+                        const scheduleDate = new Date(dateObj);
                         scheduleDate.setHours(0, 0, 0, 0);
 
-                        // Se esiste ed è BOZZA, assicuriamoci che resti BOZZA o la aggiorniamo se necessario
-                        if (schedule.stato !== 'BOZZA') {
-                            await tx.scheduleGiornaliera.update({
-                                where: { idSchedule: schedule.idSchedule },
-                                data: { stato: 'BOZZA' }
-                            });
-                        }
+
+
                     }
 
                     // 2. Gestione del Turno
@@ -677,6 +665,7 @@ export async function generateWeeklyShiftsAction(weekStartStr, pendingAbsenceDec
  * - Se è parzialmente fuori -> CLAMP (taglio) ai nuovi limiti
  * - Se dopo il taglio è invalido -> DELETE
  */
+//tx rappresenta l'insieme delle operazioni che verranno eseguite in modo atomico(transazione)
 async function enforceSubshiftConsistency(tx, idTurno, newStart, newEnd) {
     // Recupera tutti i sottoturni del turno
     const subshifts = await tx.sottoturno.findMany({

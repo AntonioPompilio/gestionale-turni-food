@@ -179,14 +179,6 @@ export default function EditShiftGrid({ employees, weekDates, responsabileId, we
     const readOnlyDays = new Set();
     const today = startOfDay(new Date());
 
-    // Aggiungiamo i giorni pubblicati
-    employees.forEach(emp => {
-        emp.turni.forEach(t => {
-            if (t.schedule && t.schedule.stato === 'PUBBLICATA') {//se il turno è già stato pubblicato
-                readOnlyDays.add(format(new Date(t.oraInizio), 'yyyy-MM-dd'));//aggiungi il giorno ai giorni in sola lettura
-            }
-        });
-    });
 
     // Aggiungiamo i giorni passati
     weekDates.forEach(d => {
