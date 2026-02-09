@@ -34,6 +34,7 @@ export default async function Page({ params, searchParams }) {//params sarà l'i
     const { id } = await params;
     // id utente dalla route (es. /dashboard/turni/[id])
 
+
     const query = await searchParams;
     // query string (es. ?date=2026-02-01)
 

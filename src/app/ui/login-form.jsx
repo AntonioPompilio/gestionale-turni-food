@@ -14,8 +14,9 @@ export default function LoginForm() {
     // Restituisce:
     // - errorMessage: eventuale messaggio di errore dal server
     // - formAction: funzione che il form userà come action (POST)
-    // - isPending: booleano che indica se la richiesta è in corso
+    // - isPending: booleano che indica se la richiesta è in corso(quando clicco su login , durante l'azione di autenticazione viene impostato su true)
     const [errorMessage, formAction, isPending] = useActionState(authenticate, undefined);
+    //useActionState(azione da eseguire, stato iniziale dell'azione)
 
     return (
         // Il form usa formAction come action: quando premi submit,
@@ -118,7 +119,6 @@ export default function LoginForm() {
                 {/* BOTTONE DI LOGIN , disabled:cursor not allowed = quando è disabilitato il cursore diventa non consentito, transition-colors = per fare una transizione su tutti gli elementi*/}
                 <div className="mt-6">
                     <button
-                        aria-disabled={isPending} // accessibilità: indica che è in caricamento
                         className="w-full flex justify-center py-3 px-4 border border-transparent 
                                    rounded-lg shadow-sm text-sm font-medium text-white 
                                    bg-blue-600 hover:bg-blue-700 
