@@ -141,13 +141,24 @@ async function main() {
     log('--- Creazione Utenti ---')
     const passwordHash = await bcrypt.hash('password123', 10)//password hashata
 
-    // 6a. RESPONSABILE
+    // 6a. RESPONSABILI
     await prisma.utente.create({
       data: {
-        username: 'admin',
+        username: 'responsabile1',
         password: passwordHash,
         nome: 'Mario',
         cognome: 'Rossi',
+        oreContratto: 40,
+        ruolo: 'RESPONSABILE'
+      }
+    })
+
+    await prisma.utente.create({
+      data: {
+        username: 'responsabile2',
+        password: passwordHash,
+        nome: 'Luigi',
+        cognome: 'Verdi',
         oreContratto: 40,
         ruolo: 'RESPONSABILE'
       }
