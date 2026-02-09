@@ -1,4 +1,6 @@
 /*FLUSSO PRINCIPALE (generateWeeklyShifts)
+L'ALGORTIMO IN QUESTIONE è UN GREEDY, IN QUANTO ASSEGNA UNO SCORE AI DIPENDENTI PER OGNI POSSIBILE SLOT DI MEZZ'ORA DA ASSEGNARE
+ASSEGNANDO LO SLOT AL DIPENDENTE CON SCORE MIGLIORE 
 1) Input:
    - weekStartStr: data di inizio settimana (stringa)
    - pendingAbsenceDecisions: decisioni  per assenze IN_ATTESA 
@@ -94,7 +96,7 @@ export async function generateWeeklyShifts(weekStartStr, pendingAbsenceDecisions
     // Risposta finale con report
     return {
         success: true,
-        report: {
+        report: {//restituisce un report coi turni generati, i problemi di copertura e i problemi di vincoli(se si sono verificati)
             coverageIssues,
             constraintIssues,
             generatedShiftsCount: generatedData.shifts.length
@@ -117,7 +119,7 @@ async function fetchGenerationContext(weekStart, pendingAbsenceDecisions) {
             livelliReparto: true,
             richiesteAssenza: {
                 where: {
-                    // Overlap settimana: dataInizio <= weekEnd AND dataFine >= weekStart
+                    // prendo anche le richieste di assenza per ogni dipenente in quella settimana (se presenti)
                     dataInizio: { lte: weekEnd },
                     dataFine: { gte: weekStart }
                 }
@@ -136,7 +138,7 @@ async function fetchGenerationContext(weekStart, pendingAbsenceDecisions) {
 
     // Costruisce una versione dei dipendenti con "absences" filtrate:
     // - APPROVATA sempre valida
-    // - IN_ATTESA valida solo se pendingAbsenceDecisions[idRichiesta] === 'APPROVE'
+    // - IN_ATTESA valida solo se pendingAbsenceDecisions[idRichiesta] === 'APPROVE'(quindi se approviamo delle richieste di assenza in attesa le considera per la generazione)
     const employeeAvailability = employees.map(emp => {
         const absences = emp.richiesteAssenza.filter(req => {
             if (req.stato === 'APPROVATA') return true;
@@ -158,11 +160,12 @@ async function fetchGenerationContext(weekStart, pendingAbsenceDecisions) {
 }
 
 // Algoritmo principale di assegnazione slot->dipendenti e trasformazione finale in turni
+// (prende in input il contesto completo e restituisce i turni finali)
 function runGenerationAlgorithm({ employees, departments, qualifications, weekStart }) {
     // Stato interno per ogni dipendente durante la generazione:
     // - weeklyHours: ore totali assegnate in settimana
     // - workedDays: insieme dei giorni in cui ha lavorato (0..6)
-    // - assignments: array di 7 giorni, ciascuno è una lista di assegnazioni slot
+    // - assignments: array di 7 giorni, ciascuno è una lista di assegnazioni slot(di sottoturni)
     const employeeState = {};
     employees.forEach(e => {
         employeeState[e.idUtente] = {
@@ -174,7 +177,7 @@ function runGenerationAlgorithm({ employees, departments, qualifications, weekSt
 
     // Mappa nome qualifica (uppercase) -> idQualifica
     const qualMap = {};//mappa con tutte le qualifiche
-    qualifications.forEach(q => qualMap[q.nome.toUpperCase()] = q.idQualifica);
+    qualifications.forEach(q => qualMap[q.nome.toUpperCase()] = q.idQualifica);//crea una mappa in cui associa ogni qualifica a un id
 
     // Itera i giorni della settimana 0..6 (7 giorni)
     for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
@@ -209,17 +212,16 @@ function runGenerationAlgorithm({ employees, departments, qualifications, weekSt
                 );
 
                 // Assegna fino a raggiungere requiredTotal o finché finiscono i candidati
-                while (assignedCount < specs.requiredTotal) {
-                    if (candidates.length === 0) break;
+                while (assignedCount < specs.requiredTotal) {//finchè non raggiungo la copertura totale
+                    if (candidates.length === 0) break;//se non ci sono dipendenti che possono lavorare in quello slot
 
                     // Se mancano qualifiche obbligatorie, prova a privilegiare chi ce le ha
                     const missingQualId = getMissingQual(specs.requiredQuals, assignedQuals);
 
-                    // Ordina i candidati per punteggio (più alto = migliore)
-                    // Nota: qui scoreCandidate prende anche "other" ma di fatto non lo usa.
+                    // prendo tutti i candidati, ne calcolo lo score e ordino i candidati per punteggio (più alto = migliore)
                     candidates.sort((a, b) => {
-                        const scoreA = scoreCandidate(a, b, dayOffset, slot, employeeState, missingQualId, dept);
-                        const scoreB = scoreCandidate(b, a, dayOffset, slot, employeeState, missingQualId, dept);
+                        const scoreA = scoreCandidate(a, dayOffset, slot, employeeState, missingQualId, dept);
+                        const scoreB = scoreCandidate(b, dayOffset, slot, employeeState, missingQualId, dept);
                         return scoreB - scoreA;
                     });
 
@@ -234,7 +236,8 @@ function runGenerationAlgorithm({ employees, departments, qualifications, weekSt
                         assignedQuals[dq.idQualifica]++;
                     });
 
-                    // Rimuove il candidato appena usato dall’elenco per questo slot
+                    // Rimuove il candidato appena usato dall’elenco per questo slot, in questo modo il dipendente non viene assegnato 
+                    //un'altra volta nello stesso slot, in quanto l'ubiquità non esiste ancora ;)
                     candidates.shift();
                 }
             }
@@ -255,7 +258,7 @@ function runGenerationAlgorithm({ employees, departments, qualifications, weekSt
 
 // Dato un reparto, periodo, ora (decimale) e mappa qualifiche, ritorna:
 // - requiredTotal: personale minimo richiesto in quella fascia
-// - requiredQuals: eventuali requisiti minimi di qualifiche (hardcoded per alcuni reparti)
+// - requiredQuals: eventuali requisiti minimi di qualifiche
 function getSlotRequirements(dept, periodo, hour, qualMap) {
     // Trova la "fascia" del reparto che copre quel periodo e quell’intervallo orario
     const fascia = dept.fasce.find(f => {
@@ -268,17 +271,17 @@ function getSlotRequirements(dept, periodo, hour, qualMap) {
     // Se non esiste fascia valida, nessun requisito
     if (!fascia) return { requiredTotal: 0 };
 
-    // Requisito base: personale minimo
+    // qui salvo il personale minimo richiesto e le qualifiche richieste
     const reqs = { requiredTotal: fascia.personaleMinimo, requiredQuals: {} };
 
     // Requisiti "hardcoded" per ruoli speciali:
     // - BAR richiede almeno 1 CASSIERE (se esiste la qualifica)
     if (dept.nome.toUpperCase() === 'BAR' && qualMap['CASSIERE']) {
-        reqs.requiredQuals[qualMap['CASSIERE']] = 1;
+        reqs.requiredQuals[qualMap['CASSIERE']] = 1;//se quello slot di mezz'ora si trova nel periodo BAR, allora richiede almeno un cassiere
     }
     // - RISTORANTE richiede almeno 1 CHEF (se esiste la qualifica)
     if (dept.nome.toUpperCase() === 'RISTORANTE' && qualMap['CHEF']) {
-        reqs.requiredQuals[qualMap['CHEF']] = 1;
+        reqs.requiredQuals[qualMap['CHEF']] = 1;//se quello slot di mezz'ora si trova nel periodo RISTORANTE, allora richiede almeno uno chef
     }
     return reqs;
 }
@@ -291,7 +294,7 @@ function parseTime(str) {
 
 // Determina se un dipendente può lavorare in un determinato giorno/slot/reparto rispettando vincoli e assenze
 function canWork(emp, day, slot, state, date, dept) {
-    const s = state[emp.idUtente];
+    const s = state[emp.idUtente];//prendo lo stato del dipendente,cioè le ore che ha lavorato in quella settimana , i giorni in cui ha lavorato e gli slot assegnati per ogni giornata
 
     // Absence Check: se la data (giorno) cade dentro un intervallo di assenza, non può lavorare
     // Qui normalizza la data a mezzanotte (YYYY-MM-DD) per confronto inclusive tra start/end
@@ -308,57 +311,59 @@ function canWork(emp, day, slot, state, date, dept) {
         return checkDate >= start && checkDate <= end;
     })) return false;
 
-    // Slot già occupato in quel giorno
+    // Slot già occupato in quel giorno(se il dipendente ha già uno slot in quel giorno)
     if (s.assignments[day].some(a => a.slotIndex === slot)) return false;
 
-    // Max Daily: massimo 8 ore al giorno = 16 slot da 30 minuti
-    if (s.assignments[day].length >= 16) return false;
+    // Max Daily: massimo 8,30 ore al giorno = 17 slot da 30 minuti(considerando mezz'ora di pausa)
+    const MAX_DAILY_SLOTS = 17;
+    if (s.assignments[day].length >= MAX_DAILY_SLOTS) return false;
 
     // Max Weekly: massimo 40 ore a settimana (ogni slot vale 0.5 ore)
-    if (s.weeklyHours + 0.5 > 40) return false;
+    const MAX_WEEKLY_HOURS = 40;
+    if (s.weeklyHours + 0.5 > MAX_WEEKLY_HOURS) return false;
 
     // MANDATORY REST DAY: massimo 6 giorni lavorati in settimana (altrimenti il 7° giorno è vietato)
-    if (s.workedDays.size >= 6 && !s.workedDays.has(day)) {
+    const MAX_WEEKLY_DAYS = 6;
+    if (s.workedDays.size >= MAX_WEEKLY_DAYS && !s.workedDays.has(day)) {
         return false;
     }
 
-    // NO SPLIT SHIFTS: se ha già iniziato a lavorare oggi, può essere assegnato solo a slot contiguo
-    // (evita due turni separati nello stesso giorno)
-    if (s.assignments[day].length > 0) {
-        const lastAssigned = s.assignments[day][s.assignments[day].length - 1];
+    // NO SPLIT SHIFTS:per evitare turni spezzati
+    if (s.assignments[day].length > 0) {//se quel giorno il dipendente sta lavorando
+        const lastAssigned = s.assignments[day][s.assignments[day].length - 1];//ultimo slot assegnato
         // Poiché gli slot vengono iterati in ordine, se non è last+1 allora c’è stato “buco”
-        if (slot !== lastAssigned.slotIndex + 1) {
+        if (slot !== lastAssigned.slotIndex + 1) {//se lo slot attuale non è consecutivo a quello precedente, allora non può lavorare(per non asssegnare turni spezzati)
             return false;
         }
     }
 
-    // 11h Rest Rule (semplificata):
-    // se questo slot sarebbe l'inizio del turno di oggi, controlla che tra fine turno ieri e inizio oggi ci siano >= 11h
-    if (s.assignments[day].length === 0) {
-        if (day > 0) {
-            const yesterdayAssignments = s.assignments[day - 1];
-            if (yesterdayAssignments.length > 0) {
-                const lastSlotYest = Math.max(...yesterdayAssignments.map(a => a.slotIndex));
+    // Minimum Rest Rule :
+    const MIN_REST_HOURS = 11;
+    // se questo slot fosse l'inizio del turno di oggi, controlla che tra fine turno ieri e inizio oggi ci siano >= 11h
+    if (s.assignments[day].length === 0) {//se il dipendente non ha ancora lavorato oggi
+        if (day > 0) {//se non è il primo giorno della settimana
+            const yesterdayAssignments = s.assignments[day - 1];//prendo gli slot assegnati ieri
+            if (yesterdayAssignments.length > 0) {//se ieri ha lavorato
+                const lastSlotYest = Math.max(...yesterdayAssignments.map(a => a.slotIndex));//prendo l'ultimo slot assegnato ieri
                 // Fine ieri = (lastSlotYest+1)/2 (slot da 30 min, fine = inizio slot successivo)
                 const finishHourYesterday = (lastSlotYest + 1) / 2;
                 const startHourToday = slot / 2;
                 // Riposo = ore rimaste a fine giornata + ore prima dell’inizio oggi
-                const restHours = (24 - finishHourYesterday) + startHourToday;
-                if (restHours < 11) return false;
+                const restHours = (24 - finishHourYesterday) + startHourToday;//calcolo le ore di riposo fra i 2 giorni
+                if (restHours < MIN_REST_HOURS) return false;//se le ore di riposo sono inferiori a 11, allora non può lavorare
             }
         }
     } else {
-        // Se sta estendendo un turno contiguo, non serve verificare riposo con ieri.
-        // Commenti lasciati nel codice indicano che la contiguità dovrebbe prevenire frammentazione.
+        //se lo slot a cui sto assegnando il turno non è il primo della giornata, puoi saltare il controllo del riposo
     }
 
     return true;
 }
 
 // Calcola un punteggio per scegliere il candidato migliore per quello slot/reparto
-function scoreCandidate(emp, other, day, slot, state, missingQualId, dept) {
+function scoreCandidate(emp, day, slot, state, missingQualId, dept) {
     let score = 0;
-    const s = state[emp.idUtente];
+    const s = state[emp.idUtente];//lo stato comprende sempre i giorni che ha lavorato, le ore che ha lavorato e gli slot assegnati per ogni giorno
 
     // Continuity: se lo slot è contiguo allo slot precedente nello stesso reparto, altissimo bonus
     const isContinuation = s.assignments[day].some(a => a.slotIndex === slot - 1 && a.deptId === dept.idReparto);
@@ -383,7 +388,7 @@ function scoreCandidate(emp, other, day, slot, state, missingQualId, dept) {
 // Trova una qualifica richiesta che non è ancora stata coperta a sufficienza in questo slot
 function getMissingQual(required, assigned) {
     for (const [qid, count] of Object.entries(required)) {
-        if ((assigned[qid] || 0) < count) return Number(qid);
+        if ((assigned[qid] || 0) < count) return Number(qid);//verifico se serve un dipendente con una particolare qualifica in questo slot
     }
     return null;
 }
@@ -396,35 +401,57 @@ function assignSlot(emp, day, slot, dept, state) {
     s.assignments[day].push({ slotIndex: slot, deptId: dept.idReparto });
 }
 
-// Costruisce i turni (shift) a partire dallo stato a slot, applicando merge contiguo e regole minime (4h)
-// e generando poi la struttura con sottoturni (segmenti) per reparto
+
+/**
+ * buildShiftsFromState
+ * Trasforma lo "state" (assegnazioni a slot da 30 minuti) in una lista di TURNI finali.
+ *
+ * INPUT:
+ * - state: oggetto { [idUtente]: { weeklyHours, workedDays, assignments[7] } }
+ *   dove assignments[dayIndex] è una lista di { slotIndex, deptId }
+ * - weekStart: Date che rappresenta l'inizio settimana
+ * - departments: lista reparti (serve per recuperare oraApertura/oraChiusura, ecc.)
+ *
+ * OUTPUT:
+ * - { shifts: shiftsToSave }
+ *   shiftsToSave è un array di turni finali (con start/end Date e subshifts) pronti da salvare su DB.
+ */
 function buildShiftsFromState(state, weekStart, departments) {
     const shiftsToSave = [];
 
-    // Per ogni utente nello stato
+    // Per ogni dipendente presente nello state
     Object.keys(state).forEach(userId => {
-        const userState = state[userId];
-        const idUtente = Number(userId);
+        const userState = state[userId];     // stato di quel dipendente
+        const idUtente = Number(userId);     // id convertito in Number (per il DB)
 
-        // Per ogni giorno (0..6), crea i turni a partire dagli slot assegnati
+        // Per ogni giorno della settimana (0..6) prendo gli slot assegnati
         userState.assignments.forEach((daySlots, dayIndex) => {
+            // Se quel giorno non ha slot assegnati, non creo turni
             if (daySlots.length === 0) return;
+
+            // Ordino gli slot (slotIndex crescente)
             daySlots.sort((a, b) => a.slotIndex - b.slotIndex);
 
-            // 1. Identify Raw Shifts: unisce slot contigui in uno stesso "raw shift"
-            // Nota: unisce contigui indipendentemente dal reparto, ma traccia i segmenti reparto->reparto
-            let shifts = [];
-            let currentShift = null;
+            // ============================================================
+            // 1) COSTRUZIONE "RAW SHIFTS" (unione slot contigui)
+            // ============================================================
+            // Obiettivo: creare dei "raw shift" unendo slot consecutivi.
+            // Nota importante: unisco slot contigui anche se cambia reparto,
+            // ma tengo traccia dei segmenti per reparto dentro segments.
+            let shifts = [];            // raw shifts del giorno
+            let currentShift = null;    // raw shift in costruzione
 
             daySlots.forEach((slot, idx) => {
-                const prev = daySlots[idx - 1];
-                const isContiguous = prev && (slot.slotIndex === prev.slotIndex + 1);
+                const prev = daySlots[idx - 1];//prendo lo slot precedente a questo
+                const isContiguous = prev && (slot.slotIndex === prev.slotIndex + 1);//controllo se lo slot corrente è consecutivo al precedente
 
                 if (isContiguous) {
-                    // Estende fine turno
+                    // Se lo slot è contiguo al precedente, estendo il turno in corso
                     currentShift.endSlot = slot.slotIndex + 1;
 
-                    // Gestisce i segmenti di reparto: se stesso reparto, estende; altrimenti apre un nuovo segmento
+                    // Gestione segmenti:
+                    // - se continuo nello stesso reparto: estendo l'ultimo segmento
+                    // - se cambio reparto: apro un nuovo segmento
                     const lastSeg = currentShift.segments[currentShift.segments.length - 1];
                     if (lastSeg.deptId === slot.deptId) {
                         lastSeg.endSlot = slot.slotIndex + 1;
@@ -436,15 +463,19 @@ function buildShiftsFromState(state, weekStart, departments) {
                         });
                     }
                 } else {
-                    // Slot non contiguo: chiude eventuale turno precedente e ne apre uno nuovo
+                    // per la gestione dei turni spezzati(in questo caso non servirebbe perchè non sono previsti)
+                    // - se c'era un turno in costruzione lo chiudo e lo salvo in shifts
+                    // - ne apro uno nuovo che parte da questo slot
                     if (currentShift) shifts.push(currentShift);
+
                     currentShift = {
                         dayIndex,
                         startSlot: slot.slotIndex,
                         endSlot: slot.slotIndex + 1,
-                        // deptId "principale" (primo segmento); i dettagli reali stanno in segments
+                        // deptId "principale" = quello del primo segmento (utile come riferimento)
                         deptId: slot.deptId,
                         userId: idUtente,
+                        // segments tiene la sequenza dei pezzi reparto->reparto
                         segments: [{
                             deptId: slot.deptId,
                             startSlot: slot.slotIndex,
@@ -453,65 +484,100 @@ function buildShiftsFromState(state, weekStart, departments) {
                     };
                 }
             });
+
+            // Alla fine del loop, se c'è un turno aperto lo aggiungo
             if (currentShift) shifts.push(currentShift);
 
-            // 2. Enforce Minimum Duration (4h = 8 slot) con espansione "sicura"
-            // Calcola vincoli di riposo 11h guardando ieri e domani (per evitare espansioni illegali)
+            // ============================================================
+            // 2) ENFORCE MINIMO 4 ORE (8 slot) con estensione "sicura"
+            // ============================================================
+            // Se un raw shift dura meno di 4 ore, provo ad estenderlo aggiungendo slot
+            // all'inizio e/o alla fine, senza violare:
+            // - apertura/chiusura del reparto del turno (deptId principale)
+            // - sovrapposizioni con altri raw shift dello stesso giorno
+            // - riposo 11 ore con ieri e domani (semplificato su slot)
+            //
+            // Per fare questo calcolo, guardo gli slot del giorno precedente e successivo.
+
+            // --- Riposo con IERI ---
             const prevDaySlots = userState.assignments[dayIndex - 1];
-            let lastSlotYesterday = -999;
+            let lastSlotYesterday = -999;//inizializzo a un valore che non può essere uno slot
             if (prevDaySlots && prevDaySlots.length > 0) {
-                lastSlotYesterday = Math.max(...prevDaySlots.map(s => s.slotIndex));
+                // prendo l'ultimo slot lavorato ieri
+                lastSlotYesterday = Math.max(...prevDaySlots.map(s => s.slotIndex));//prendo l'ultimo slot lavorato ieri, se non ci sono slot ieri, rimarrà -999
             }
-            // Minimo slot di inizio oggi consentito dal riposo con ieri (in slot)
-            // 11h = 22 slot; conversione con wrap 48 slot/giorno
-            const minStartFromRest = (lastSlotYesterday !== -999) ? (lastSlotYesterday + 1 + 22 - 48) : -999;
+            //minStartFromRest e maxEndFromRest servono per calcolare il range di slot in cui posso inserire il turno, rispettando il vincolo delle 11 ore di riposo
+            // Minimo slot di inizio oggi consentito dal riposo(per non assegnare degli slot che violino i vincoli di riposo)
+            // 11h = 22 slot da 30min.
+            // Calcolo "quando potrei iniziare oggi" contando il wrap giornaliero (48 slot).
+            const minStartFromRest =
+                (lastSlotYesterday !== -999) ? (lastSlotYesterday + 1 + 22 - 48) : -999;
 
+            // --- Riposo con DOMANI ---
             const nextDaySlots = userState.assignments[dayIndex + 1];
-            let firstSlotTomorrow = 999;
+            let firstSlotTomorrow = 999;//inizializzo a un valore che non può essere uno slot
             if (nextDaySlots && nextDaySlots.length > 0) {
-                firstSlotTomorrow = Math.min(...nextDaySlots.map(s => s.slotIndex));
+                // prendo il primo slot lavorato domani
+                firstSlotTomorrow = Math.min(...nextDaySlots.map(s => s.slotIndex));//se non presenti rimarrà 999
             }
-            // Massimo slot di fine oggi consentito dal riposo con domani
-            const maxEndFromRest = (firstSlotTomorrow !== 999) ? (firstSlotTomorrow + 48 - 22) : 999;
 
-            // Per ogni turno del giorno, se dura meno di 4 ore prova ad estenderlo senza violare finestre sicure
+            // Massimo slot di fine oggi consentito dal riposo con domani:
+            // devo finire almeno 11h (22 slot) prima dell'inizio domani.
+            const maxEndFromRest =
+                (firstSlotTomorrow !== 999) ? (firstSlotTomorrow + 48 - 22) : 999;
+
+            // Per ogni raw shift del giorno
             shifts.forEach((shift, sIdx) => {
-                let duration = shift.endSlot - shift.startSlot; // in slot
+                let duration = shift.endSlot - shift.startSlot; // durata in slot
+
+                // Se durata < 8 slot (cioè < 4 ore), provo ad estenderlo
                 if (duration < 8) {
-                    const missing = 8 - duration; // slot mancanti per arrivare a 4h
+                    const missing = 8 - duration; // quanti slot mancano per arrivare a 4h
+
+                    // Recupero il reparto "principale" del turno per conoscere apertura/chiusura
                     const dept = departments.find(d => d.idReparto === shift.deptId);
                     if (!dept) return;
 
-                    // Limiti reparto in slot (apertura/chiusura)
+                    // Limiti reparto in slot: [deptMin, deptMax]
                     const openTime = parseTime(dept.oraApertura);
                     const closeTime = parseTime(dept.oraChiusura);
                     const deptMin = Math.floor(openTime * 2);
                     const deptMax = Math.ceil(closeTime * 2);
 
-                    // Turno precedente/successivo nello stesso giorno (per evitare sovrapposizioni)
+                    // Turno precedente/successivo dello stesso dipendente nello stesso giorno
+                    // (così evito sovrapposizioni quando estendo)
                     const prevShiftSameDay = shifts[sIdx - 1];
                     const nextShiftSameDay = shifts[sIdx + 1];
 
-                    // Safe window minima: non prima di apertura, non prima della fine del turno precedente, non prima del limite da riposo
+                    // safeMin: non posso iniziare prima di:
+                    // - apertura reparto
+                    // - fine turno precedente del giorno
+                    // - limite imposto dal riposo con ieri
                     const safeMin = Math.max(
                         deptMin,
                         prevShiftSameDay ? prevShiftSameDay.endSlot : -999,
                         minStartFromRest
                     );
 
-                    // Safe window massima: non oltre chiusura, non oltre inizio turno successivo, non oltre limite da riposo verso domani
+                    // safeMax: non posso finire oltre:
+                    // - chiusura reparto
+                    // - inizio turno successivo del giorno
+                    // - limite imposto dal riposo con domani
                     const safeMax = Math.min(
                         deptMax,
                         nextShiftSameDay ? nextShiftSameDay.startSlot : 999,
                         maxEndFromRest
                     );
 
-                    // Estende alternando start/end finché possibile o finché raggiunge la durata minima
+                    // Estendo alternando:
+                    // - prima provo ad anticipare l'inizio
+                    // - poi provo a posticipare la fine
+                    // finché raggiungo 4 ore oppure non posso più estendere
                     let added = 0;
                     while (added < missing) {
                         let changed = false;
 
-                        // Prova ad anticipare l’inizio
+                        // Anticipo start (se possibile)
                         if (shift.startSlot > safeMin) {
                             shift.startSlot--;
                             duration++;
@@ -520,25 +586,35 @@ function buildShiftsFromState(state, weekStart, departments) {
                         }
                         if (added >= missing) break;
 
-                        // Prova a posticipare la fine
+                        // Posticipo end (se possibile)
                         if (shift.endSlot < safeMax) {
                             shift.endSlot++;
                             duration++;
                             added++;
                             changed = true;
                         }
-                        if (!changed) break; // Non si può più estendere senza violare limiti
+
+                        // Se non ho potuto né anticipare né posticipare, stop
+                        if (!changed) break;
                     }
                 }
 
-                // Trasforma rawShift in oggetto finale (start/end Date + subshifts + meta)
+                // ============================================================
+                // 3) FINALIZZAZIONE
+                // ============================================================
+                // Converto il raw shift (slotIndex) in un turno "finale":
+                // - calcolo Date reali start/end
+                // - genero i sottoturni (LAVORO/PAUSA) usando segments
+                // finalizeShift restituisce un oggetto pronto per essere salvato.
                 shiftsToSave.push(finalizeShift(shift, weekStart, idUtente));
             });
         });
     });
 
+    // Ritorno la lista completa di turni finali di tutta la settimana (tutti gli utenti)
     return { shifts: shiftsToSave };
 }
+
 
 // Converte un rawShift (slot-based) in un oggetto turno con Date reali e sottoturni (LAVORO/PAUSA) e segmenti
 function finalizeShift(rawShift, weekStart, userId) {
@@ -562,8 +638,7 @@ function finalizeShift(rawShift, weekStart, userId) {
     const durationHours = (rawShift.endSlot - rawShift.startSlot) * 0.5;
     const subshifts = [];
 
-    // Pause Logic: se turno >= 6 ore, inserisce una pausa da 30 minuti a metà turno (midpoint in slot)
-    // Nota: la pausa viene inserita "globalmente" e può spezzare un segmento
+    //se il turno è >= 6 ore, inserisce una pausa da 30 minuti a metà turno (migliorabile)
     let pauseStart = -1;
     let pauseEnd = -1;
     if (durationHours >= 6) {
@@ -571,39 +646,98 @@ function finalizeShift(rawShift, weekStart, userId) {
         pauseEnd = pauseStart + 1; // 30 min pause
     }
 
-    // Helper: aggiunge un sottoturno LAVORO, ma se interseca la pausa, spezza e inserisce PAUSA
+    //HELPER - addSub assegna i sottoturni al turno 
+    // inserendo automaticamente una PAUSA a metà turno se cade dentro quell’intervallo.
+    // s = startSlot (inizio in slot da 30 min)
+    // e = endSlot   (fine in slot)
+    // d = deptId    (reparto del segmento)
     const addSub = (s, e, d) => {
+
+        // Caso 1: esiste una pausa E la pausa cade DENTRO questo segmento [s, e)
         if (pauseStart !== -1 && pauseStart >= s && pauseStart < e) {
-            if (pauseStart > s) subshifts.push(createSubShift('LAVORO', date, s, pauseStart, d));
-            subshifts.push(createSubShift('PAUSA', date, pauseStart, pauseEnd, d));
-            if (pauseEnd < e) subshifts.push(createSubShift('LAVORO', date, pauseEnd, e, d));
+
+            // --- Prima parte: lavoro PRIMA della pausa (se c’è spazio) ---
+            // Se la pausa inizia dopo l’inizio del segmento,
+            // creo un sottoturno LAVORO da s fino all’inizio pausa.
+            if (pauseStart > s) {
+                subshifts.push(
+                    createSubShift('LAVORO', date, s, pauseStart, d)
+                );
+            }
+
+            // --- Parte centrale: la PAUSA vera e propria (30 minuti = 1 slot) ---
+            // Creo sempre un sottoturno di tipo PAUSA.
+            subshifts.push(
+                createSubShift('PAUSA', date, pauseStart, pauseEnd, d)
+            );
+
+            // --- Seconda parte: lavoro DOPO la pausa (se c’è spazio) ---
+            // Se la fine della pausa è prima della fine del segmento,
+            // creo un sottoturno LAVORO da fine pausa fino a e.
+            if (pauseEnd < e) {
+                subshifts.push(
+                    createSubShift('LAVORO', date, pauseEnd, e, d)
+                );
+            }
+
         } else {
-            subshifts.push(createSubShift('LAVORO', date, s, e, d));
+            // Caso 2: NON c’è pausa dentro questo segmento
+            // → creo un unico sottoturno LAVORO per tutto l’intervallo [s, e)
+            subshifts.push(
+                createSubShift('LAVORO', date, s, e, d)
+            );
         }
     };
 
-    // Se esistono segments (cambi reparto dentro lo stesso turno), li usa per creare sottoturni coerenti
+
+    //qui c'è la logica per creare i sottoturni, che sfrutta il metodo addSub
     if (rawShift.segments && rawShift.segments.length > 0) {
-        // 1. Eventuale gap prima del primo segmento (coperto usando deptId del primo segmento)
+        // ------------------------------------------------------------
+        // 1) EVENTUALE GAP PRIMA DEL PRIMO SEGMENTO
+        // ------------------------------------------------------------
+        // Può succedere che, dopo l’estensione a 4 ore, il turno inizi
+        // prima del primo slot realmente assegnato (primo segmento).
+        // In quel caso copriamo quel "vuoto" usando il reparto del primo segmento.
         const firstSeg = rawShift.segments[0];
+
         if (rawShift.startSlot < firstSeg.startSlot) {
+            // Creo sottoturni (LAVORO/PAUSA) dal vero inizio turno
+            // fino all’inizio del primo segmento, usando lo stesso deptId
             addSub(rawShift.startSlot, firstSeg.startSlot, firstSeg.deptId);
         }
 
-        // 2. Aggiunge tutti i segmenti in ordine
+        // ------------------------------------------------------------
+        // 2) AGGIUNGO TUTTI I SEGMENTI REALI IN ORDINE
+        // ------------------------------------------------------------
+        // Qui trasformo ciascun segmento (pezzo continuo nello stesso reparto)
+        // in uno o più sottoturni, gestendo automaticamente la pausa se cade dentro.
         rawShift.segments.forEach(seg => {
             addSub(seg.startSlot, seg.endSlot, seg.deptId);
         });
 
-        // 3. Eventuale gap dopo l’ultimo segmento (coperto usando deptId dell’ultimo segmento)
+        // ------------------------------------------------------------
+        // 3) EVENTUALE GAP DOPO L’ULTIMO SEGMENTO
+        // ------------------------------------------------------------
+        // Come per l’inizio: se il turno è stato esteso oltre l’ultimo
+        // slot realmente assegnato, copriamo quel tratto finale
+        // usando il reparto dell’ultimo segmento.
         const lastSeg = rawShift.segments[rawShift.segments.length - 1];
+
         if (rawShift.endSlot > lastSeg.endSlot) {
             addSub(lastSeg.endSlot, rawShift.endSlot, lastSeg.deptId);
         }
+
     } else {
-        // Fallback: se non ci sono segmenti, crea un unico sottoturno (con eventuale pausa)
+
+        // ------------------------------------------------------------
+        // ASSEGNO UN UNICO SEGMENTO DI LAVORO PER I TURNI <6 ORE
+        // ------------------------------------------------------------
+        // Se per qualche motivo non ci sono segmenti
+        // creo un unico sottoturno LAVORO per tutto il turno
+        // (addSub gestirà comunque l’eventuale pausa).
         addSub(rawShift.startSlot, rawShift.endSlot, rawShift.deptId);
     }
+
 
     // Oggetto finale "turno" (con dayIndex e idReparto per attività accessorie)
     return {
@@ -611,7 +745,7 @@ function finalizeShift(rawShift, weekStart, userId) {
         start,
         end,
         subshifts,
-        idReparto: rawShift.deptId, // Helpful for side activities
+        idReparto: rawShift.deptId,
         dayIndex: rawShift.dayIndex
     };
 }
@@ -640,33 +774,55 @@ function applySideActivities(shifts, departments) {
     // BAR: Scongelo dolci (1h, 14:30-20:30, 1xDay)
     // BISTROT: Cambio olio (1h, 07:30-08:30, 2xWeek)
 
-    // Helper: aggiunge noteText al primo sottoturno LAVORO senza note,
-    // se il turno interseca una finestra oraria [startHour, endHour] per almeno 1 ora
+    // Helper: prova ad aggiungere una nota ("side activity") a un turno
+    // - shift: il turno generato (con start, end e subshifts)
+    // - startHour: inizio finestra oraria (in ore decimali, es. 14.5 = 14:30)
+    // - endHour: fine finestra oraria (in ore decimali)
+    // - noteText: testo della nota da inserire (es. "Scongelo dolci")
     const addNote = (shift, startHour, endHour, noteText) => {
+
+        // Converto l'orario di inizio e fine turno in ore decimali
+        // (es. 07:30 -> 7.5)
         const startH = shift.start.getHours() + shift.start.getMinutes() / 60;
         const endH = shift.end.getHours() + shift.end.getMinutes() / 60;
 
-        // Calcola overlap tra turno e finestra richiesta
-        const overlapStart = Math.max(startH, startHour);
-        const overlapEnd = Math.min(endH, endHour);
+        // ------------------------------------------------------------
+        // Calcolo della sovrapposizione (overlap) tra:
+        // - intervallo del turno:   [startH, endH]
+        // - finestra richiesta:     [startHour, endHour]
+        // ------------------------------------------------------------
+        const overlapStart = Math.max(startH, startHour); // inizio dell'overlap
+        const overlapEnd = Math.min(endH, endHour);     // fine dell'overlap
 
-        // Serve almeno 1h di sovrapposizione (criterio usato qui)
+        // ------------------------------------------------------------
+        // Verifico se c'è almeno 1 ora di sovrapposizione
+        // (criterio che hai scelto per assegnare l'attività accessoria)
+        // ------------------------------------------------------------
         if (overlapEnd - overlapStart >= 1) {
-            // Trova un sottoturno LAVORO senza note e scrive la nota
-            const sub = shift.subshifts.find(s => s.tipo === 'LAVORO' && !s.note);
+
+            // Cerco il PRIMO sottoturno di tipo LAVORO che non abbia già una nota
+            const sub = shift.subshifts.find(
+                s => s.tipo === 'LAVORO' && !s.note
+            );
+
+            // Se lo trovo, scrivo la nota e segnalo successo
             if (sub) {
                 sub.note = noteText;
                 return true;
             }
         }
+
+        // Se NON c'è abbastanza overlap o non trovo un sottoturno disponibile,
+        // restituisco false (nota NON assegnata)
         return false;
     };
+
 
     // 1. BAR: una volta al giorno, prova ad assegnare "Scongelo dolci" ad un turno BAR che copre [14:30, 20:30]
     const bar = departments.find(d => d.nome.toUpperCase() === 'BAR');
     if (bar) {
         for (let d = 0; d < 7; d++) {
-            const dayShifts = shifts.filter(s => s.dayIndex === d && s.idReparto === bar.idReparto);
+            const dayShifts = shifts.filter(s => s.dayIndex === d && s.idReparto === bar.idReparto);//cerco tutti i turni del giorno e del reparto BAR
             for (const s of dayShifts) {
                 if (addNote(s, 14.5, 20.5, 'Scongelo dolci')) break; // una sola assegnazione per giorno
             }
@@ -679,12 +835,12 @@ function applySideActivities(shifts, departments) {
         let assignedDays = [];
 
         for (let d = 0; d < 7; d++) {
-            if (assignedDays.length >= 2) break;
+            if (assignedDays.length >= 2) break;//PER ASSEGNARE IL CAMBIO OLIO 2 VOLTE A SETTIMANA
 
             // Spacing: se già assegnato un giorno, il prossimo deve essere almeno +3 giorni
             if (assignedDays.length > 0) {
                 const lastDay = assignedDays[assignedDays.length - 1];
-                if (d < lastDay + 3) continue;
+                if (d < lastDay + 3) continue;//finchè non sono passati 3 giorni non posso assegnare un altro cambio olio
             }
 
             const dayShifts = shifts.filter(s => s.dayIndex === d && s.idReparto === bistrot.idReparto);
@@ -698,68 +854,89 @@ function applySideActivities(shifts, departments) {
     }
 }
 
-// Salva su DB l’intera settimana: per ogni giorno crea/trova la schedule e inserisce turni+sottoturni
+/**
+ * saveWeeklySchedule
+ * Salva su DB l'intera settimana generata.
+ *
+ * INPUT:
+ * - data: oggetto che contiene { shifts } dove shifts è un array di turni finali
+ *         (ogni turno ha start/end Date, userId, dayIndex e subshifts)
+ * - weekStart: Date che rappresenta l'inizio della settimana
+ *
+ * LOGICA:
+ * Per ciascuno dei 7 giorni:
+ * 1) calcola la data del giorno
+ * 2) trova o crea la schedule giornaliera (BOZZA)
+ * 3) se la schedule è PUBBLICATA -> non tocca nulla (preserva quel giorno)
+ * 4) se è BOZZA -> elimina i turni esistenti (prima i sottoturni per FK)
+ * 5) inserisce i turni generati per quel giorno con nested create dei sottoturni
+ */
 async function saveWeeklySchedule(data, weekStart) {
-    const { shifts } = data;
+    const { shifts } = data; // array di turni generati (con subshifts)
 
-    // Itera i 7 giorni della settimana
+    // Itero i 7 giorni della settimana (0..6)
     for (let i = 0; i < 7; i++) {
-        // Data del giorno i
+
+        // ------------------------------------------------------------
+        // Calcolo la data del giorno i: weekStart + i giorni
+        // ------------------------------------------------------------
         const d = new Date(weekStart);
         d.setDate(d.getDate() + i);
-        // d.setHours(0, 0, 0, 0); // Removed to prevent Local Midnight overwrite from UTC Midnight
 
-        // 1. Upsert Schedule: tenta un upsert (con where "hack") per creare una schedule
-        // Nota: qui l'upsert sembra usato come "tentativo" e poi si fa comunque find/create reale sotto.
-        const schedule = await prisma.scheduleGiornaliera.upsert({
-            where: {
-                idSchedule: -1 // Hack if we can't use where
-            },
-            update: {},
-            create: {
-                data: d,
-                stato: 'BOZZA'
-            }
-        }).catch(async () => {
-            // In caso di errore, ignora e prosegue con find/create
-            return null;
-        });
-
-        // Real find or create: cerca schedule per data; se non esiste, la crea in stato BOZZA
+        // ------------------------------------------------------------
+        // 1) FIND OR CREATE  per data
+        // ------------------------------------------------------------
+        // Cerco una schedule per quella data; se non esiste la creo in BOZZA.
         let sched = await prisma.scheduleGiornaliera.findFirst({
             where: { data: d }
         });
+
         if (!sched) {
             sched = await prisma.scheduleGiornaliera.create({
                 data: { data: d, stato: 'BOZZA' }
             });
         }
 
-        // 2. Se la schedule è PUBBLICATA, non rigenera e non sovrascrive quel giorno
+        // ------------------------------------------------------------
+        // 2) Se la schedule è PUBBLICATA, non sovrascrivo quel giorno
+        // ------------------------------------------------------------
+        // Questo garantisce che una giornata già pubblicata resti invariata
+        // anche se rigenero l'intera settimana.
         if (sched.stato === 'PUBBLICATA') {
             continue;
         }
 
-        // 3. Clear Shifts: elimina turni esistenti (e prima i sottoturni per vincoli FK)
+        // ------------------------------------------------------------
+        // 2) PULIZIA: elimino i turni esistenti del giorno (se BOZZA)
+        // ------------------------------------------------------------
+        // Prima recupero gli id dei turni per poter eliminare i sottoturni
         const turnsToDelete = await prisma.turno.findMany({
             where: { idSchedule: sched.idSchedule },
             select: { idTurno: true }
         });
 
-        if (turnsToDelete.length > 0) {
-            const turnIds = turnsToDelete.map(t => t.idTurno);
-            // Elimina sottoturni associati
+        if (turnsToDelete.length > 0) {//se trovo dei turni da eliminare, ne elimino i sottoturni e i turni stessi
+            const turnIds = turnsToDelete.map(t => t.idTurno);//recupero gli id dei turni da eliminare
+
+            // 2a) Elimino TUTTI i sottoturni collegati ai turni del giorno
             await prisma.sottoturno.deleteMany({
                 where: { idTurno: { in: turnIds } }
             });
-            // Elimina turni
+
+            // 2b) Elimino i turni del giorno
             await prisma.turno.deleteMany({
                 where: { idSchedule: sched.idSchedule }
             });
         }
 
-        // 4. Create Shifts: inserisce i turni del giorno i (con nested create dei sottoturni)
+        // ------------------------------------------------------------
+        // 4) INSERIMENTO: creo i turni generati per quel giorno
+        // ------------------------------------------------------------
+        // Seleziono solo i turni che appartengono al dayIndex i.
         const dailyShifts = shifts.filter(s => s.dayIndex === i);
+
+        // Per ogni turno del giorno, creo la riga "turno" e dentro creo i "sottoturni"
+        // tramite nested create.
         for (const s of dailyShifts) {
             await prisma.turno.create({
                 data: {
@@ -767,13 +944,15 @@ async function saveWeeklySchedule(data, weekStart) {
                     oraFine: s.end,
                     idSchedule: sched.idSchedule,
                     idUtente: s.userId,
+
+                    // Nested create dei sottoturni (LAVORO/PAUSA + reparto + note)
                     sottoturni: {
                         create: s.subshifts.map(sub => ({
                             tipo: sub.tipo,
                             oraInizio: sub.oraInizio,
                             oraFine: sub.oraFine,
                             idReparto: sub.idReparto,
-                            note: sub.note,
+                            note: sub.note
                         }))
                     }
                 }
@@ -781,3 +960,4 @@ async function saveWeeklySchedule(data, weekStart) {
         }
     }
 }
+
