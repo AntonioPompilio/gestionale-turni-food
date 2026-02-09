@@ -83,7 +83,7 @@ Questo progetto offre una soluzione per ottimizzare la pianificazione dei turni,
 ## 🔐 Credenziali di Default (Seed)
 
 Se hai eseguito il seed, potresti avere utenti predefiniti (controlla `prisma/seed.js` per i dettagli esatti):
-- **Username**: `admin` (Responsabile) o `nome.cognome(es:mario.rossi)` (dipendente)
+- **Username**: `responsabile1` (Responsabile) o `nome.cognome(es:mario.rossi)` (dipendente)
 - **Password**: `password123`
 
 ## 🤝 Contribuire
