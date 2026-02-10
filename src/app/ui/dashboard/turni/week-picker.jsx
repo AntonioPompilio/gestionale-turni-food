@@ -56,14 +56,14 @@ export default function WeekPicker({ userId }) {//id del responsabile loggato
     // Stato per il mese visualizzato nel calendario popup
     const [currentMonth, setCurrentMonth] = useState(referenceDate);
 
-    // Ref per il contenitore del calendario (serve a capire se clicchi fuori)
+    // per referenziare l'elemento calendario nel dom e capire se clicchiamo fuori 
     const calendarRef = useRef(null);
 
     // Chiudi il calendario se si clicca fuori
     useEffect(() => {
         function handleClickOutside(event) {
             // Se il click è fuori dal calendario, lo chiudiamo
-            if (calendarRef.current && !calendarRef.current.contains(event.target)) {
+            if (calendarRef.current && !calendarRef.current.contains(event.target)) {//calendarRef.current contiene il riferimento all'elemento calendario
                 setIsCalendarOpen(false);
             }
         }
@@ -189,7 +189,7 @@ export default function WeekPicker({ userId }) {//id del responsabile loggato
 
                             // Verifica se appartiene al mese corrente
                             const isCurrentMonth = isSameMonth(day, currentMonth);
-
+                            //con questa return coloro di grigio i giorni del calendario che non appartengono al mese corrente ed evidenzio il giorno selezionato
                             return (
                                 <button
                                     key={day.toISOString()}
@@ -197,7 +197,7 @@ export default function WeekPicker({ userId }) {//id del responsabile loggato
                                     className={`
                                          h-8 w-8 text-sm rounded-full flex items-center justify-center transition-colors
                                          ${!isCurrentMonth ? 'text-gray-300' : 'text-gray-700'}
-                                         ${isSelected ? 'bg-blue-600 text-white font-bold hover:bg-blue-700' : 'hover:bg-gray-100'}
+                                         ${isSelected ? 'bg-blue-600 text-white font-bold hover:bg-blue-700' : 'hover:bg-gray-100'} 
                                      `}
                                 >
                                     {format(day, 'd')}

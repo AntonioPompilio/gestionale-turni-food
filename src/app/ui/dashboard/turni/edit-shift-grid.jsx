@@ -56,7 +56,7 @@ export default function EditShiftGrid({ employees, weekDates, responsabileId, we
     });
 
     // Hook per gestire una transizione asincrona (usato nel salvataggio dopo che ho cliccato conferma modifiche)
-    const [isPending, startTransition] = useTransition();//per eseguire il salvataggio in modo asincrono, non blocca l'interfaccia utente
+    const [isPending, startTransition] = useTransition();//per eseguire il salvataggio in modo asincrono, non blocca l'interfaccia utente(PER ESEGUIRE L'OPERAZIONE IN MANIERA ASINCRONA)
 
     // Stato per eventuali errori di validazione o salvataggio
     const [error, setError] = useState(null);//per mostrare eventuali errori
@@ -68,7 +68,7 @@ export default function EditShiftGrid({ employees, weekDates, responsabileId, we
     const handleTimeChange = (userId, dateStr, field, value) => {
         setShifts(prev => {
             // Copia degli shift dell'utente 
-            const userShifts = { ...prev[userId] };
+            const userShifts = { ...prev[userId] };// i ... indicano che si copiano i turni precedenti dell'utente
 
             // Copia del turno del giorno specifico, oppure oggetto vuoto
             const dayShift = { ...(userShifts[dateStr] || { start: '', end: '' }) };
@@ -87,7 +87,7 @@ export default function EditShiftGrid({ employees, weekDates, responsabileId, we
         setError(null);
     };
 
-    // Funzione che valida tutti i turni prima del salvataggio
+    // Funzione che valida tutti i turni prima del salvataggio(controlla che ogni tuno abbia inzio e fine ben impostati)
     const validateShifts = () => {
         for (const userId in shifts) {
             for (const dateStr in shifts[userId]) {
@@ -116,7 +116,7 @@ export default function EditShiftGrid({ employees, weekDates, responsabileId, we
             return;
         }
 
-        // Avviamo una transizione per il salvataggio (UI non bloccante)
+        // Avviamo una transizione per il salvataggio (UI non bloccante)(salvo i turni in maniera asincrona )
         startTransition(async () => {
             const result = await saveWeeklyShifts(responsabileId, shifts, weekStartStr);
 
@@ -158,7 +158,7 @@ export default function EditShiftGrid({ employees, weekDates, responsabileId, we
 
                 Object.keys(userShifts).forEach(dateStr => {
                     if (!lockedDays.has(dateStr)) {//se il giorno non è bloccato
-                        userShifts[dateStr] = { start: '', end: '' };//svuota i turni del giorno
+                        userShifts[dateStr] = { start: '', end: '' };//svuota i turni del giorno(IN SAVEWEEKLYSHIFT, CONTROLLO SE SONO VUOTI E TUTTI I TURNI VUOTI VENGONO RIMOSSI)
                     }
                 });
 
@@ -259,7 +259,7 @@ export default function EditShiftGrid({ employees, weekDates, responsabileId, we
                                     const dateStr = format(day, 'yyyy-MM-dd');
                                     const shift = shifts[employee.idUtente]?.[dateStr] || { start: '', end: '' };
 
-                                    const isGlobalReadOnly = readOnlyDays.has(dateStr);
+                                    const isGlobalReadOnly = readOnlyDays.has(dateStr);//se la data è in readOnlyDays allora il turno è letto comeReadOnly
 
                                     const absence = employee.richiesteAssenza?.find(r => {
                                         const start = new Date(r.dataInizio);
@@ -269,24 +269,24 @@ export default function EditShiftGrid({ employees, weekDates, responsabileId, we
 
                                         const checkDay = new Date(day);
 
-                                        return checkDay >= start && checkDay <= end;
+                                        return checkDay >= start && checkDay <= end;//se la data del giorno è compresa tra le date di inizio e fine della ferie allora il turno è letto comeReadOnly
                                     });
 
-                                    const isAbsenceReadOnly = !!absence;
-                                    const isReadOnly = isGlobalReadOnly || isAbsenceReadOnly;
+                                    const isAbsenceReadOnly = !!absence;//se esiste una richiesta di assenza allora il turno è letto comeReadOnly
+                                    const isReadOnly = isGlobalReadOnly || isAbsenceReadOnly;//se esiste una richiesta di assenza o una data diReadOnly allora il turno è letto comeReadOnly
 
-                                    if (isAbsenceReadOnly) {
+                                    if (isAbsenceReadOnly) {//se in quel giorno il dipendente è assente lo segno come assente
                                         return (
                                             <td key={`${employee.idUtente}-${dateStr}`} className="px-2 py-2 border-r text-center align-middle bg-yellow-50 border-yellow-200">
                                                 <div className="flex flex-col items-center justify-center h-full">
                                                     <span className="text-xs font-bold text-yellow-700 uppercase tracking-wider">
-                                                        FERIE
+                                                        ASSENTE
                                                     </span>
                                                 </div>
                                             </td>
                                         );
                                     }
-
+                                    //grazie a isReadOnly riesco a dare uno stile diverso ai giorni non modificabili
                                     return (
                                         <td key={`${employee.idUtente}-${dateStr}`} className={`px-2 py-2 border-r text-center align-top ${isReadOnly ? 'bg-gray-100 bg-opacity-50' : ''}`}>
                                             <div className="flex flex-col space-y-2">

@@ -556,7 +556,7 @@ export async function publishWeeklyShifts(responsabileId, weekStartStr) {
                 return { status: 'already_published' };
             }
 
-            // Se c'è almeno una NON pubblicata (quindi BOZZA), pubblichiamo quelle in BOZZA.
+            // Se c'è almeno una NON pubblicata (quindi BOZZA)(NON DOVREBBE CAPITARE), pubblichiamo quelle in BOZZA.
             await tx.scheduleGiornaliera.updateMany({
                 where: {
                     idSchedule: { in: schedules.map(s => s.idSchedule) },
@@ -583,7 +583,7 @@ export async function publishWeeklyShifts(responsabileId, weekStartStr) {
         });
 
         revalidatePath(`/dashboard/responsabile/${responsabileId}/turni`);//aggiorna la cache del percorso
-        return result;
+        return result;//restituisco il risultato della transazione(lo status )
 
     } catch (error) {
         console.error('Publish Shifts Error:', error);

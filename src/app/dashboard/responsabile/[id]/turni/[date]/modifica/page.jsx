@@ -12,7 +12,6 @@ export default async function Page({ params }) {
     const session = await verifySession();
 
     // 2) Parametri route (es. /dashboard/responsabile/[id]/turni/[date]/modifica)
-    // Nota: spesso params non richiede await, ma non rompe.
     const { id, date } = await params;
 
     // 3) Validazione base della data (se invalida -> 404)

@@ -51,7 +51,7 @@ export async function verifySession() {
         return null;
     }
 
-    return { isAuth: true, userId: sessionPayload.userId, role: sessionPayload.role, nome: sessionPayload.nome };
+    return { isAuth: true, userId: sessionPayload.userId, role: sessionPayload.role, nome: sessionPayload.nome };//le variabili di sessione
 }
 //funzione per eliminare la sessione, cioè per fare logout
 export async function deleteSession() {
