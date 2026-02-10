@@ -314,8 +314,8 @@ function canWork(emp, day, slot, state, date, dept) {
     // Slot già occupato in quel giorno(se il dipendente ha già uno slot in quel giorno)
     if (s.assignments[day].some(a => a.slotIndex === slot)) return false;
 
-    // Max Daily: massimo 8 ore al giorno = 16 slot da 30 minuti(considerando mezz'ora di pausa)
-    const MAX_DAILY_SLOTS = 16;
+    // Max Daily: massimo 8,30 ore al giorno = 17 slot da 30 minuti( considerando mezz'ora di pausa)
+    const MAX_DAILY_SLOTS = 17;
     if (s.assignments[day].length >= MAX_DAILY_SLOTS) return false;
 
     // Max Weekly: massimo 40 ore a settimana (ogni slot vale 0.5 ore)

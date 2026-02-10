@@ -38,7 +38,8 @@ export async function verifyConstraints(weekStartStr) {
         include: {
             turni: {
                 include: {
-                    utente: true
+                    utente: true,
+                    sottoturni: true // includo i sottoturni per calcolare ore effettive e pause
                 }
             }
         },
@@ -51,7 +52,7 @@ export async function verifyConstraints(weekStartStr) {
     //è formato da oggetti con le seguenti proprietà: type, employeeName, message, value
 
     // Mappa: userId -> { user: Obj, shifts: [], workedDays: Set }
-    // shifts contiene oggetti { start, end, dayTime }
+    // shifts contiene oggetti { start, end, dayTime, subshifts }
     // workedDays tiene traccia dei giorni (YYYY-MM-DD) in cui il dipendente ha lavorato
     const employeeShifts = {};//un oggetto che conterrà i turni di ogni dipendente, in base all'id di ogni dipendente ne trova i turni per la settimana
 
@@ -73,15 +74,22 @@ export async function verifyConstraints(weekStartStr) {
                 employeeShifts[turno.idUtente].shifts.push({
                     start: new Date(turno.oraInizio),
                     end: new Date(turno.oraFine),
-
-                    dayTime: schedule.data.getTime()//per salvare i turni in millisecondi dell'orario, utile per ordinare i turni in base alla data
+                    dayTime: schedule.data.getTime(),//per salvare i turni in millisecondi dell'orario, utile per ordinare i turni in base alla data
+                    subshifts: turno.sottoturni || [] // salvo anche i sottoturni (se presenti)
                 });
 
                 // Aggiunge il giorno lavorato in formato YYYY-MM-DD
                 // (usando la data dello schedule come identificatore di giorno)
-                employeeShifts[turno.idUtente].workedDays.add(
-                    schedule.data.toISOString().split('T')[0]//split('T')[0] serve per escludere l'ora
-                );
+                // LOGICA AGGIORNATA: conta come giorno lavorato solo se esiste almeno un sottoturno 'LAVORO'.
+                // Fallback: se non ci sono sottoturni (es. turno manuale), conta comunque il giorno.
+                const hasWorkSubshift = turno.sottoturni && turno.sottoturni.some(s => s.tipo === 'LAVORO');
+                const noSubshifts = !turno.sottoturni || turno.sottoturni.length === 0;
+
+                if (hasWorkSubshift || noSubshifts) {
+                    employeeShifts[turno.idUtente].workedDays.add(
+                        schedule.data.toISOString().split('T')[0]//split('T')[0] serve per escludere l'ora
+                    );
+                }
             });
         }
     });
@@ -95,8 +103,21 @@ export async function verifyConstraints(weekStartStr) {
         // Somma la durata di tutti i turni in millisecondi
         const MAX_WEEKLY_HOURS = 40;//massimo di ore settimanali consentite
         let totalMs = 0;
+
         shifts.forEach(s => {
-            totalMs += (s.end - s.start);//somma la durata di tutti i turni in millisecondi
+            // Se ci sono sottoturni, somma solo quelli di tipo 'LAVORO'
+            if (s.subshifts && s.subshifts.length > 0) {
+                s.subshifts.forEach(sub => {
+                    if (sub.tipo === 'LAVORO') {
+                        const start = new Date(sub.oraInizio).getTime();
+                        const end = new Date(sub.oraFine).getTime();
+                        totalMs += (end - start);
+                    }
+                });
+            } else {
+                // Fallback: se non ci sono sottoturni, usa durata intero turno
+                totalMs += (s.end - s.start);
+            }
         });
 
         // Converte in ore
