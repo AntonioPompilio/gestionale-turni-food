@@ -32,9 +32,7 @@ export function DeleteEmployeeButton({ id, status }) {
         : "rounded-md border p-2 hover:bg-gray-100 text-green-600 text-sm";
 
     // ------------------------------------------------------------------
-    // Effetto collaterale:
-    // Quando lo "status" cambia (cioè l'azione ha avuto successo),
-    // chiudiamo automaticamente il modal di conferma.
+    // useEffect(funzione, dipendenze)->in questo caso quando lo status del dipendente cambia, chiude il popup di conferma.
     // ------------------------------------------------------------------
     useEffect(() => {
         setShowConfirm(false);
@@ -42,7 +40,6 @@ export function DeleteEmployeeButton({ id, status }) {
 
     // Funzione che apre il popup di conferma
     const handleDelete = (e) => {
-        e.preventDefault();      // Evita comportamenti predefiniti del bottone
         setShowConfirm(true);    // Mostra il modal
     };
 

@@ -198,7 +198,7 @@ export async function toggleEmployeeStatus(id) {
     }
 
     try {//inizia la transazione
-        const user = await prisma.utente.findUnique({ where: { idUtente: id } });//trova l'utente da eliminare
+        const user = await prisma.utente.findUnique({ where: { idUtente: id } });//trova l'utente da disattivare
         if (!user) {
             return { message: 'Utente non trovato.' };
         }
