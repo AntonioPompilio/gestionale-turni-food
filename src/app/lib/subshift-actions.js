@@ -51,7 +51,7 @@ export async function saveSubShift(prevState, formData) {//prevState è lo stato
         const idReparto = idRepartoStr ? parseInt(idRepartoStr) : null;
 
         // ------------------------------------------------------------------
-        // 3) VALIDAZIONE BASE DEI DATI
+        // 3) VALIDAZIONE DEI DATI
         // Verifichiamo che i campi essenziali siano presenti
         // ------------------------------------------------------------------
         if (!idTurno || !tipo || !oraInizioStr || !oraFineStr) {

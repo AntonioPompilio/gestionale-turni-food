@@ -22,7 +22,7 @@ export default function EditForm({ employee, availableQualifications }) {
     const [state, formAction] = useActionState(updateEmployeeWithId, initialState);
 
     // Prepariamo lo stato iniziale delle qualifiche:
-    // trasformiamo employee.qualifiche in un semplice array di nomi
+    // trasformiamo employee.qualifiche in un semplice array di nomi(originalmente erano array di oggetti “relazione” (tabella ponte), non un semplice array di stringhe)
     const initialQuals = employee.qualifiche
         ? employee.qualifiche.map(dq => dq.qualifica.nome)
         : [];
@@ -31,7 +31,7 @@ export default function EditForm({ employee, availableQualifications }) {
     const [qualifiche, setQualifiche] = useState(initialQuals);
 
     // Prepariamo l'oggetto iniziale per i livelli dei reparti
-    // Struttura finale: { "Bar": 3, "Ristorante": 2, ... }
+    // Struttura finale: { "Bar": 3, "Ristorante": 2, ... }(una sorta di dizionario)
     const initialLevels = {};
     if (employee.livelliReparto) {
         employee.livelliReparto.forEach(lrd => {
@@ -41,11 +41,11 @@ export default function EditForm({ employee, availableQualifications }) {
 
     // Funzione che aggiunge una qualifica quando l'utente la seleziona dal <select>
     const handleSelectQualifica = (e) => {
-        const value = e.target.value;//prendiamo il valore selezionato
+        const value = e.target.value;//prendiamo il valore selezionato(la qualifica selezionata dalla lista)
 
         // Aggiungiamo solo se esiste e non è già presente
         if (value && !qualifiche.includes(value)) {
-            setQualifiche([...qualifiche, value]);
+            setQualifiche([...qualifiche, value]);//aggiungiamo la qualifica selezionata all'array delle qualifiche
         }
 
         // Reset del select (torna a vuoto dopo la selezione)
@@ -54,7 +54,7 @@ export default function EditForm({ employee, availableQualifications }) {
 
     // Funzione per rimuovere una qualifica cliccando sulla "x"
     const removeQualifica = (qToRemove) => {
-        setQualifiche(qualifiche.filter(q => q !== qToRemove));
+        setQualifiche(qualifiche.filter(q => q !== qToRemove));//rimuove la qualifica cliccata dall'array delle qualifiche
     };
 
     return (

@@ -1,4 +1,4 @@
-// Import del client Prisma già configurato nel tuo progetto
+// Import del client Prisma già configurato nel  progetto
 import prisma from '@/app/lib/prisma';
 
 // Import del componente form client-side che gestisce UI + submit (server action)

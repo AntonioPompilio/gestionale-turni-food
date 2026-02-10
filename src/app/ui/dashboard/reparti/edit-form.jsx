@@ -12,7 +12,7 @@ export default function EditForm({ reparto, responsabileId }) {
 
     // fasce: array di "fasce orarie" del reparto.
     // Se reparto.fasce non esiste, parte con array vuoto.
-    const [fasce, setFasce] = useState(reparto.fasce || []);
+    const [fasce, setFasce] = useState(reparto.fasce || []);//per gestire l'aggiornamento delle fasce orarie
 
     /**
      * Aggiorna il valore di personaleMinimo di una specifica fascia.
@@ -25,7 +25,7 @@ export default function EditForm({ reparto, responsabileId }) {
         // Blocca valori non numerici o < 1
         if (isNaN(newValue) || newValue < 1) return;
 
-        // Clona l'array per rispettare l'immutabilità di React
+        // Clona l'array(non modifico l'array originale direttamente, ma una sua copia)
         const newFasce = [...fasce];
 
         // Clona l'oggetto fascia e aggiorna solo personaleMinimo
