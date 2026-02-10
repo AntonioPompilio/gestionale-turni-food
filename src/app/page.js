@@ -1,5 +1,6 @@
 import LoginForm from '@/app/ui/login-form';
-
+//pagina principale, quella che viene visualizzata all'avvio del server
+//tracking-tight = spazio tra le lettere, leading relaxed =interlinea aumentata
 export default function Page() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-gray-50 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-blue-100 via-white to-gray-50 px-4 sm:px-6 lg:px-8">
