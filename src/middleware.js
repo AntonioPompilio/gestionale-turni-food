@@ -27,9 +27,15 @@ export async function middleware(request) {
     }
 
     // se si sta accedendo a una root protetta e non c'è sessione, si reindirizza alla pagina di login
-    if (path.startsWith('/dashboard/responsabile') && session?.role !== 'RESPONSABILE') {
-        return NextResponse.redirect(new URL(`/dashboard/dipendente/${session?.userId}`, request.nextUrl));
+    if (
+        path.startsWith('/dashboard/responsabile') &&
+        session?.role === 'DIPENDENTE'
+    ) {
+        return NextResponse.redirect(
+            new URL(`/dashboard/dipendente/${session.userId}`, request.nextUrl)
+        );
     }
+
 
     // se si sta accedendo a una root protetta e non c'è sessione, si reindirizza alla pagina di login
     if (path.startsWith('/dashboard/dipendente') && session?.role !== 'DIPENDENTE') {

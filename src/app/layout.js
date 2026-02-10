@@ -14,6 +14,7 @@ const geistMono = Geist_Mono({
 export const metadata = {
   title: "ShiftFlow - Gestione Turni",
   description: "Piattaforma smart per la gestione dei turni di lavoro",
+  icons: { icon: "/favicon.ico" },
 };
 //il children preso come props contiene il contenuto della pagina(cioè quella iniziale)
 export default function RootLayout({ children }) {
