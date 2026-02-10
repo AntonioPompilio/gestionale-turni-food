@@ -77,7 +77,7 @@ export default function GenerateButton({ weekStartStr, pendingAbsences, schedule
                     details: result.report
                 });
 
-                // Aggiorniamo i dati della pagina (ricarica i componenti server), quindi i turni vengono aggiornati
+                // Aggiorniamo i dati della pagina (ricarica i componenti server)(stessa cosa che avviene quando faccio revalidatePath)
                 router.refresh();
             } else {
                 // Caso in cui la generazione fallisce in modo previsto
