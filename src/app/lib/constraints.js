@@ -61,11 +61,11 @@ export async function verifyConstraints(weekStartStr) {
         if (schedule.turni) {
             schedule.turni.forEach(turno => {
                 // Se non esiste ancora la chiave per questo utente, inizializza
-                if (!employeeShifts[turno.idUtente]) {
+                if (!employeeShifts[turno.idUtente]) {//quindi dentro employeeShifts ci sono tutti i turni (oggetti formati da id dello user, i suoi turni e i suoi giorni lavorati)
                     employeeShifts[turno.idUtente] = {
                         user: turno.utente,     // dati anagrafici
                         shifts: [],             // lista turni
-                        workedDays: new Set()   // set dei giorni lavorati
+                        workedDays: new Set()   // set dei giorni lavorati (set = COLLEZIONE DI VALORI UNICI = NO DUPLICATI)
                     };
                 }
 

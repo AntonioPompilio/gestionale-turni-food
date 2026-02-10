@@ -6,7 +6,7 @@ import { publishWeeklyShifts } from '@/app/lib/action';
 // Hook di React per gestire lo stato
 import { useState } from 'react';
 
-// Componente pulsante "Pubblica turni"
+// Componente pulsante "Pubbl3ica turni"
 export default function PublishButton({ responsabileId, currentWeekStart }) {
 
     // Messaggio temporaneo (es. "già pubblicato")
@@ -51,7 +51,7 @@ export default function PublishButton({ responsabileId, currentWeekStart }) {
             setTimeout(() => setMessage(null), 3000);
 
             // CASO 2: Pubblicazione bloccata per problemi di validazione
-        } else if (result?.status === 'validation_failed' || result?.status === 'understaffed') {
+        } else if (result?.status === 'validation_failed' || result?.status === 'understaffed') {//understaffed in questo caso è inutile perchè tutto è gestito da validation_failed
 
             // Salviamo nel state i problemi rilevati, sia quelli di copertura che quelli di vincoli
             setValidationReport({

@@ -31,7 +31,7 @@ export default function DailyTimeline({ date, employees }) {
     // - startH/endH vengono arrotondati a ore intere
     // - poi si genera slotsArr: Date ogni 30 minuti
     //
-    // useMemo: evita di ricalcolare tutto a ogni render se non cambiano dipendenti o orari
+    // useMemo: evita di ricalcolare tutto a ogni render se non cambiano dipendenti o orari(ricalcola solo la parte necessaria)
     // ---------------------------------------------------------------------
     const { startHour, endHour, slots } = useMemo(() => {
         let minTime = 24 * 60; // minuti da inizio giornata (default: valore alto per poi trovare il minimo)
@@ -152,7 +152,7 @@ export default function DailyTimeline({ date, employees }) {
                                 - top-0 => resta visibile anche quando scrolli verticalmente (header)
                             */}
                             <th className="sticky left-0 top-0 z-30 bg-gray-100 border-b border-r border-gray-300 px-4 py-2 min-w-[200px] text-left text-sm font-semibold text-gray-700">
-                                Nome
+                                Dipendente
                             </th>
 
                             {/* Intestazione slot orari:

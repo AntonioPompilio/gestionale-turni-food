@@ -93,8 +93,7 @@ export default function GenerateButton({ weekStartStr, pendingAbsences, schedule
     };
 
 
-    // CONTROLLI DI VISIBILITÀ
-
+    // CONTROLLI DI VISIBILITÀ(per non mostrare il pulsante in date passate o date coi turni già pubblicati)
 
     // Convertiamo la stringa della settimana in oggetto Date
     const weekStart = new Date(weekStartStr);

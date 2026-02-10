@@ -9,6 +9,7 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
     // 1) CALCOLO SLOT (timeline a step di 30 minuti), per ASSEGNARE LA LINEA DEGLI ORARI IN MANIERA DINAMICA
     // - trova l'orario minimo e massimo tra tutti i turni del giorno
     // - crea un array di Date: [start, start+30m, start+60m, ...]
+    // - useMemo serve per memorizzare i dati e non ricalcolarli ad ogni render, in questo caso i dati sono gli slot
     // -------------------------------------------------------------------------
     const { startHour, endHour, slots } = useMemo(() => {
         let minTime = 24 * 60; // minuti minimi (inizialmente 24h)
@@ -93,7 +94,7 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
             return;
         }
 
-        // Caso 2: avevi già start ed end (selezione completa) -> reset e riparti
+        // Caso 2: avevi già start ed end (selezione completa) -> reset e riparti(nel caso in cui chiudo il popup e clicco fuori dal popup per chiuderlo, la selezione viene resettata)
         if (selection.endSlot) {
             setSelection({ empId, startSlot: slotDate, endSlot: null, idTurno: parentTurnoId });
             return;
@@ -111,7 +112,7 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
             actualEnd = start;
         }
 
-        // IMPORTANTISSIMO: qui includi lo slot finale.
+        // IMPORTANTISSIMO: qui includi lo slot finale.(PERCHE' SE SELEZIONO FINO A 11(CASELLA DELLE 11 PIENE), considererò anche la mezz'ora fino allo slot successivo)
         // Se clicchi 10:00 e poi 11:00, vuoi includere anche lo slot 11:00–11:30.
         // Per questo fai end + 30 minuti.
         const effectiveEnd = addMinutes(actualEnd, 30);
@@ -162,7 +163,7 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
             formData.append('idReparto', modalData.idReparto);
         }
 
-        const res = await saveSubShift(null, formData);//chiama la server action saveSubShift
+        const res = await saveSubShift(null, formData);//chiama la server action saveSubShift(in subshift-action.js)
 
         setIsSaving(false);//imposta lo stato di salvataggio
 
@@ -426,8 +427,6 @@ export default function EditSubShiftTimeline({ date, initialEmployees, departmen
                     {/* Backdrop: clic -> chiude modale */}
                     <div
                         className="fixed inset-0 backdrop-blur-sm transition-opacity"
-                        aria-hidden="true"
-                        onClick={() => setModalOpen(false)}
                     />
 
                     {/* Pannello modale */}
