@@ -27,7 +27,7 @@ export default async function Page({ params }) {
         <div className="w-full">
             {/* Header della pagina */}
             <div className="flex w-full items-center justify-between">
-                <h1 className="text-2xl font-semibold text-gray-900">I miei dipendenti</h1>
+                <h1 className="text-2xl font-semibold text-gray-900">Gestione Dipendenti</h1>
             </div>
 
             {/* Contenitore principale della lista */}

@@ -80,7 +80,7 @@ export async function verifyConstraints(weekStartStr) {
 
                 // Aggiunge il giorno lavorato in formato YYYY-MM-DD
                 // (usando la data dello schedule come identificatore di giorno)
-                // LOGICA AGGIORNATA: conta come giorno lavorato solo se esiste almeno un sottoturno 'LAVORO'.
+                // Conta come giorno lavorato solo se esiste almeno un sottoturno 'LAVORO'.
                 // Fallback: se non ci sono sottoturni (es. turno manuale), conta comunque il giorno.
                 const hasWorkSubshift = turno.sottoturni && turno.sottoturni.some(s => s.tipo === 'LAVORO');
                 const noSubshifts = !turno.sottoturni || turno.sottoturni.length === 0;
@@ -105,19 +105,28 @@ export async function verifyConstraints(weekStartStr) {
         let totalMs = 0;
 
         shifts.forEach(s => {
-            // Se ci sono sottoturni, somma solo quelli di tipo 'LAVORO'
+            // ------------------------------------------------------------
+            // LOGICA AGGIORNATA: Ore lavorate = Durata Totale - Durata Pause
+            // Questo include sia i sottoturni LAVORO sia i "buchi" non assegnati come lavoro.
+            // ------------------------------------------------------------
+
+            // 1. Calcolo durata totale del turno (start -> end)
+            const shiftDuration = s.end - s.start;
+
+            // 2. Calcolo durata delle pause (se presenti)
+            let pauseDuration = 0;
             if (s.subshifts && s.subshifts.length > 0) {
                 s.subshifts.forEach(sub => {
-                    if (sub.tipo === 'LAVORO') {
-                        const start = new Date(sub.oraInizio).getTime();
-                        const end = new Date(sub.oraFine).getTime();
-                        totalMs += (end - start);
+                    if (sub.tipo === 'PAUSA') {
+                        const pStart = new Date(sub.oraInizio).getTime();
+                        const pEnd = new Date(sub.oraFine).getTime();
+                        pauseDuration += (pEnd - pStart);
                     }
                 });
-            } else {
-                // Fallback: se non ci sono sottoturni, usa durata intero turno
-                totalMs += (s.end - s.start);
             }
+
+            // 3. Totale ore lavorate
+            totalMs += (shiftDuration - pauseDuration);
         });
 
         // Converte in ore
