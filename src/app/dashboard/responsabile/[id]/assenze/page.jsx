@@ -4,9 +4,7 @@ import { fetchFutureAbsenceRequests, fetchPastAbsenceRequests } from '@/app/lib/
 import AbsenceTable from '@/app/ui/dashboard/assenze/table';
 // importiamo il componente StatusFilter che ci permette di filtrare le richieste di assenza
 import StatusFilter from '@/app/ui/dashboard/assenze/status-filter';
-// importiamo la funzione verifySession che ci permette di verificare la sessione
-import { verifySession } from '@/app/lib/session';
-import { redirect } from 'next/navigation';
+
 // definiamo il titolo della pagina
 export const metadata = {
     title: 'Richieste Assenza | Gestionale Turni',
